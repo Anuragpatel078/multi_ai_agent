@@ -7,5 +7,5 @@ router.get("/create-conversation",createConversation)
 router.get("/get-conversations",getConversation)
 router.post("/save-message",saveMessage)
 router.post("/update-conversation",updateConversation)
-router.post("/get-message/:conversationId",getMessages)
+router.get("/get-messages/:conversationId",getMessages)
 export default router
