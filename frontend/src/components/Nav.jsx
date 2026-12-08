@@ -1,7 +1,5 @@
-import React from 'react'
 import { MessageSquare } from 'lucide-react'
 import { useSelector } from 'react-redux'
-
 const Nav = () => {
     const {selectedConversation}=useSelector(state=>state.conversation)
     const {messages}=useSelector(state=>state.message)
@@ -18,7 +16,7 @@ const Nav = () => {
         {selectedConversation?.title || "New Chat"}
     </div>
     <div className='text-[10px] font-medium textt-slate-600 bg-white/[0.04] border border-white/[0.06] px-2 py-0.5 rounded-full'>
-        {messages.length} messages
+        {messages?.length} messages
 
     </div>
     </div>

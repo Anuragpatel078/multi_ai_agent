@@ -18,6 +18,7 @@ import {
   setSelectedConversation,
   setConversations
 } from '../redux/conversationSlice'
+import { setMessages } from '../redux/messageSlice'
 
 import { getConversations } from '../features/getConversation'
 import { createConversation } from '../features/createConversation'
@@ -44,7 +45,6 @@ const SideBar = () => {
     if (!userData) {
       dispatch(setConversations([]))
       dispatch(setSelectedConversation(null))
-      setError('')
       return
     }
 
@@ -75,9 +75,13 @@ const SideBar = () => {
   const handleCreateConversation = async () => {
     try {
       const conversation = await createConversation()
+      if (!conversation?._id) {
+        throw new Error('The server did not return a conversation.')
+      }
 
       dispatch(addConversation(conversation))
       dispatch(setSelectedConversation(conversation))
+      dispatch(setMessages([]))
 
       setError('')
     } catch (error) {
@@ -101,7 +105,7 @@ const SideBar = () => {
   }
 
   // User avatar
-  const UserAvatar = ({ size = 'w-9 h-9' }) => {
+  const renderUserAvatar = (size = 'w-9 h-9') => {
     return (
       <div className={`relative shrink-0 ${size}`}>
         {userData?.avatar && !imageError ? (
@@ -171,7 +175,7 @@ const SideBar = () => {
         {/* Collapsed user profile */}
         {userData && (
           <div className="mt-auto">
-            <UserAvatar size="w-9 h-9" />
+            {renderUserAvatar('w-9 h-9')}
           </div>
         )}
 
@@ -295,7 +299,7 @@ const SideBar = () => {
           {userData ? (
             <div className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 hover:bg-white/[0.05] transition-colors duration-150">
 
-              <UserAvatar />
+              {renderUserAvatar()}
 
               <div className="flex-1 min-w-0">
                 <p className="text-[13.5px] font-semibold text-slate-100 truncate">

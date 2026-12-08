@@ -3,7 +3,9 @@ import Conversation from "../models/conversaton.model.js"
 export const createConversation=async(req,res)=>{
     try{
         const userId=req.headers["x-user-id"]
-        console.log("userId",userId)
+        if(!userId){
+            return res.status(401).json({message:"A user session is required"})
+        }
         const conversation =await Conversation.create({
             userId:userId
         })
@@ -18,7 +20,9 @@ export const createConversation=async(req,res)=>{
 export const getConversation=async(req,res)=>{
     try{
         const userId=req.headers["x-user-id"]
-        console.log("userId",userId)
+        if(!userId){
+            return res.status(401).json({message:"A user session is required"})
+        }
         const conversation =await Conversation.find({
             userId:userId
         }).sort({updatedAt:-1})
@@ -32,10 +36,22 @@ export const getConversation=async(req,res)=>{
 export const updateConversation=async(req,res)=>{
     try{
         const {id,title}=req.body
-        const conversation=await Conversation.findByIdAndUpdate(id,{
-            title
-        })
-            
+        const userId=req.headers["x-user-id"]
+        if(!userId){
+            return res.status(401).json({message:"A user session is required"})
+        }
+        if(!id || typeof title!=="string" || !title.trim()){
+            return res.status(400).json({message:"A conversation id and title are required"})
+        }
+
+        const conversation=await Conversation.findOneAndUpdate(
+            {_id:id,userId},
+            {title:title.trim()},
+            {new:true,runValidators:true}
+        )
+        if(!conversation){
+            return res.status(404).json({message:"Conversation not found"})
+        }
         return res.status(200).json(conversation)
     }
     catch(error){
@@ -47,11 +63,21 @@ export const updateConversation=async(req,res)=>{
 export const saveMessage=async(req,res)=>{
     try{
         const {conversationId,role,content}=req.body
+        if(!conversationId || !["user","assistant"].includes(role) || typeof content!=="string"){
+            return res.status(400).json({message:"A conversationId, valid role, and string content are required"})
+        }
+        const conversation=await Conversation.findById(conversationId)
+        if(!conversation){
+            return res.status(404).json({message:"Conversation not found"})
+        }
+
         const message=await Message.create({
             conversationId,
             content,
             role
         })
+        conversation.updatedAt=new Date()
+        await conversation.save()
         return res.status(200).json(message)
 
     }catch(error){
@@ -64,7 +90,7 @@ export const getMessages=async(req,res)=>{
         
         const messages=await Message.find({
             conversationId:req.params.conversationId
-        }).sort({createdAt:-1})
+        }).sort({createdAt:1})
         return res.status(200).json(messages)
 
     }catch(error){
