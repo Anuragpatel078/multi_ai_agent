@@ -10,7 +10,19 @@ export const chatAgent=async (state)=>{
     const llm=await getModel("chat")
     const history=await getMemory(state.conversationId)
 
+    const searchContext=state.searchResults?`
+    web Search Results:
+    ${JSON.stringify(state.searchResults)}
+    Answer the user using only the above search results`
+    :""
+
     const systemprompt=`you are agentVerse,an intelligent ai assistant.
+    ${searchContext}
+
+    If searchContext exits:
+
+    - use search Results to answer.
+    -Do not mention internal tools.
 
     Rules:
 
@@ -28,6 +40,7 @@ formatting:
 -never write headings and content on the same line.
 -never generate larger walls of text.
 `
+
     const messages=[
         new SystemMessage(systemprompt),
     ]

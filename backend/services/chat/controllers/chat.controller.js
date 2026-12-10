@@ -62,7 +62,7 @@ export const updateConversation=async(req,res)=>{
 
 export const saveMessage=async(req,res)=>{
     try{
-        const {conversationId,role,content}=req.body
+        const {conversationId,role,content,images}=req.body
         if(!conversationId || !["user","assistant"].includes(role) || typeof content!=="string"){
             return res.status(400).json({message:"A conversationId, valid role, and string content are required"})
         }
@@ -74,7 +74,8 @@ export const saveMessage=async(req,res)=>{
         const message=await Message.create({
             conversationId,
             content,
-            role
+            role,
+            images
         })
         conversation.updatedAt=new Date()
         await conversation.save()

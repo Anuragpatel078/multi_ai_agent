@@ -4,7 +4,7 @@ import { addMessage } from "../config/memory.js"
 export const agent=async (req,res)=>{
     try{
 
-        const {prompt,conversationId}=req.body
+        const {prompt,conversationId,agent}=req.body
 
        
 
@@ -12,7 +12,7 @@ export const agent=async (req,res)=>{
             return res.status(400).json({message:"A prompt and conversationId are required"})
         }
         const result=await graph.invoke({
-            prompt,conversationId
+            prompt,conversationId,agent
         })
         const response=result.aiResponse
         if(typeof response!=="string" || !response.trim()){
@@ -22,11 +22,17 @@ export const agent=async (req,res)=>{
             conversationId,role:"user",content:prompt
         })
         await axios.post(`${process.env.CHAT_SERVICE}/save-message`,{
-            conversationId,role:"assistant",content:response
+            conversationId,role:"assistant",content:response,images:result.images
         })
         await addMessage(conversationId,"user",prompt)
         await addMessage(conversationId,"assistant",response)
-        return res.status(200).json(response)
+        return res.status(200).json({
+              answer:result.aiResponse,
+            images:result.images
+
+        }
+          
+            )
 
 
     }catch(error){
