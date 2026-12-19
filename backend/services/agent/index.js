@@ -1,23 +1,28 @@
 import express from "express"
 import dotenv from "dotenv"
 import connectDB from "./config/db.js";
-import router from "./routes/agent.route.js";
 
 dotenv.config();
-
 
 const port=process.env.PORT
 
 const app=express()
 app.use(express.json())
-app.use("/",router)
-
 
 app.get("/",(req,res)=>{
     res.json({message:"hello from agent"})
 })
 
-app.listen(port,()=>{
-    console.log(`agent started at ${port}`)
-    connectDB()
+const start=async()=>{
+    await connectDB()
+    const {default:router}=await import("./routes/agent.route.js")
+    app.use("/",router)
+    app.listen(port,()=>{
+        console.log(`agent started at ${port}`)
     })
+}
+
+start().catch(error=>{
+    console.error("agent service failed to start:",error)
+    process.exitCode=1
+})
