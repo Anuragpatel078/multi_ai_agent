@@ -16,7 +16,7 @@ export const router=async(state)=>{
     -coding
     -pdf
     -ppt
-    image
+    imageGen
 
     Rules:
     chat:
@@ -45,7 +45,7 @@ export const router=async(state)=>{
     pdf:
     Questions about generate Pdfs or document context.
 
-    image:
+    imageGen:
     Generate image,
     create image
 
@@ -54,7 +54,7 @@ export const router=async(state)=>{
     search
     coding
     pdf
-    image
+    imageGen
     ppt
 
     User query:
@@ -62,11 +62,12 @@ export const router=async(state)=>{
     `
 
 const response=await llm.invoke(prompt)
-return {
-    ...state,
-    agent:response.content
+const agent=response.content
     .trim()
     .toLowerCase()
+return {
+    ...state,
+    agent:agent === "image" ? "imageGen" : agent
 }
 
 }

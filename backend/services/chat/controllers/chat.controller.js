@@ -47,7 +47,7 @@ export const updateConversation=async(req,res)=>{
         const conversation=await Conversation.findOneAndUpdate(
             {_id:id,userId},
             {title:title.trim()},
-            {new:true,runValidators:true}
+            {returnDocument:"after",runValidators:true}
         )
         if(!conversation){
             return res.status(404).json({message:"Conversation not found"})
@@ -62,7 +62,7 @@ export const updateConversation=async(req,res)=>{
 
 export const saveMessage=async(req,res)=>{
     try{
-        const {conversationId,role,content,images}=req.body
+        const {conversationId,role,content,images,artifacts}=req.body
         if(!conversationId || !["user","assistant"].includes(role) || typeof content!=="string"){
             return res.status(400).json({message:"A conversationId, valid role, and string content are required"})
         }
@@ -75,7 +75,8 @@ export const saveMessage=async(req,res)=>{
             conversationId,
             content,
             role,
-            images
+            images,
+            artifacts
         })
         conversation.updatedAt=new Date()
         await conversation.save()

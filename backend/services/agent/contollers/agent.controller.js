@@ -22,13 +22,14 @@ export const agent=async (req,res)=>{
             conversationId,role:"user",content:prompt
         })
         await axios.post(`${process.env.CHAT_SERVICE}/save-message`,{
-            conversationId,role:"assistant",content:response,images:result.images
+            conversationId,role:"assistant",content:response,images:result?.images,artifacts:result?.artifacts
         })
         await addMessage(conversationId,"user",prompt)
         await addMessage(conversationId,"assistant",response)
         return res.status(200).json({
               answer:result.aiResponse,
-            images:result.images
+            images:result.images,
+            artifacts:result.artifacts
 
         }
           

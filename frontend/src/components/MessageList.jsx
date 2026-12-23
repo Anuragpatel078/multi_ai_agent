@@ -6,7 +6,7 @@ const MessageList = () => {
     const {selectedConversation}=useSelector(state=>state.conversation)
     
   return (
-    <div className='flex-1 overflow-y-auto px-6 py-6 space-y-5 
+    <div className='flex-1 min-w-0 overflow-y-auto px-6 py-6 space-y-5
     [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
         {messages.length==0 || !selectedConversation ? (
             <div className="h-full flex flex-col items-center justify-center gap-4 text-center">
@@ -29,7 +29,12 @@ const MessageList = () => {
         <div className='space-y-5'>
             {messages.map(msg=>(
                 <div key={msg._id}>
-                    <MessageBubble role={msg?.role} content={msg?.content} images={msg.images || []}/>
+                    <MessageBubble
+                        role={msg?.role}
+                        content={msg?.content}
+                        images={msg.images || []}
+                        artifacts={msg.artifacts || []}
+                    />
 
                 </div>
             ))}

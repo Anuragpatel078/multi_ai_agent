@@ -18,7 +18,7 @@ import {
 } from "react-syntax-highlighter/dist/esm/styles/prism";
 
 
-function MessageBubble({ role, content, images = [] }) {
+function MessageBubble({ role, content, images = [], artifacts = [] }) {
   const isUser = role === "user";
 
   const [lightBox, setLightBox] = useState(null);
@@ -75,6 +75,29 @@ function MessageBubble({ role, content, images = [] }) {
                 className="w-40 h-28 rounded-xl object-cover border border-white/10 cursor-zoom-in hover:opacity-90 transition"
               />
             ))}
+          </div>
+        )}
+
+        {/* Generated code/project files */}
+        {Array.isArray(artifacts) && artifacts.length > 0 && (
+          <div className="mt-4 space-y-2">
+            {artifacts.flatMap((artifact) =>
+              Array.isArray(artifact.files)
+                ? artifact.files.map((file, index) => (
+                    <details
+                      key={`${artifact.id || artifact.type}-${file.name}-${index}`}
+                      className="overflow-hidden rounded-xl border border-white/10 bg-[#111318]"
+                    >
+                      <summary className="cursor-pointer px-4 py-2 text-sm text-slate-300 hover:bg-white/[0.05]">
+                        {file.name || `File ${index + 1}`}
+                      </summary>
+                      <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words p-4 text-[13px] leading-relaxed text-slate-200">
+                        {file.content || ""}
+                      </pre>
+                    </details>
+                  ))
+                : []
+            )}
           </div>
         )}
 
