@@ -8,6 +8,7 @@ dotenv.config();
 const port=process.env.PORT
 
 const app=express()
+app.use("/save-message", express.json({limit:"3mb"}))
 app.use(express.json())
 app.use("/",router)
 

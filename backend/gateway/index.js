@@ -1,7 +1,6 @@
 import express from "express"
-import dotenv from "dotenv"
+import "dotenv/config"
 import proxy from "express-http-proxy"
-dotenv.config();
 import cors from "cors"
 import cookieParser from "cookie-parser"
 import protect from "./middleware/auth.middleware.js"

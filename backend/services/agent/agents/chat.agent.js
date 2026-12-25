@@ -7,7 +7,7 @@ import {
 } from "@langchain/core/messages";
 
 export const chatAgent=async (state)=>{
-    const llm=await getModel("chat")
+   try{ const llm=await getModel("chat")
     const history=await getMemory(state.conversationId)
 
     const searchContext=state.searchResults?`
@@ -59,4 +59,12 @@ formatting:
         ...state,
         aiResponse:response.content
     }
+
+   }
+   catch{
+    return {
+        ...state,
+        aiResponse:"❌ Failed to generate Response"
+    }
+   }
 }

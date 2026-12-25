@@ -10,17 +10,17 @@ const groq = new ChatGroq({
     maxRetries: 2,
 })
 
-const gemini= new ChatGoogleGenerativeAI({
+export const gemini = (process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY) ? new ChatGoogleGenerativeAI({
     model: "gemini-2.5-pro",
     temperature: 0,
     maxRetries: 2,
-})
+}) : null
 
-const openRouter = new ChatOpenRouter({
-    model:"deepeek/deepeek-chat",
+export const openRouter = process.env.OPENROUTER_API_KEY ? new ChatOpenRouter({
+    model:"deepseek/deepseek-chat",
     temperature:0,
     maxTokens:2500
-})
+}) : null
 export const getModel=async (agent)=>{
     switch (agent){
         case "chat":

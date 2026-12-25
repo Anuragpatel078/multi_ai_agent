@@ -248,6 +248,18 @@ function MessageBubble({ role, content, images = [], artifacts = [] }) {
                 </div>
               );
             },
+            img:({src})=>{
+              if(!src)return null;
+              return (
+                <img
+                src={src}
+                loading="lazy"
+                onClick={() => setLightBox(src)}
+                onError={(e) => e.currentTarget.remove()}
+                className="w-60 h-40 rounded-xl object-cover border border-white/10 cursor-zoom-in hover:opacity-90 transition">
+                </img>
+              )
+            }
 
           }}
         >

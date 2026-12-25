@@ -13,7 +13,7 @@ const protect=async(req,res,next)=>{
         req.user=JSON.parse(session)
         next()
     }
-    catch(error){
+    catch{
         return res.status(500).json({message:"internal server error"})
     }
 }

@@ -1,12 +1,17 @@
 import { getModel } from "../config/llmModel.js"
 
+const normalizeAgent=(agent)=>{
+    const name=agent.trim().toLowerCase()
+    return name==="image" || name==="imagegen" ? "imageGen" : name
+}
+
 export const router=async(state)=>{
 
     if(state.agent && state.agent!=="auto"){
         return {
-    ...state,
-    agent:state.agent
-}
+            ...state,
+            agent:normalizeAgent(state.agent)
+        }
     }
     const llm= await getModel("router")
     const prompt=`you are an agent router.
@@ -62,12 +67,9 @@ export const router=async(state)=>{
     `
 
 const response=await llm.invoke(prompt)
-const agent=response.content
-    .trim()
-    .toLowerCase()
 return {
     ...state,
-    agent:agent === "image" ? "imageGen" : agent
+    agent:normalizeAgent(response.content)
 }
 
 }

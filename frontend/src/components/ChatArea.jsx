@@ -12,33 +12,25 @@ const ChatArea = () => {
     state => state.conversation
   )
   const dispatch = useDispatch()
+  const conversationId = selectedConversation?._id
 
   useEffect(() => {
     let cancelled = false
-
-    if (!selectedConversation?._id) {
-      dispatch(setMessages([]))
-      return
-    }
-
     dispatch(setMessages([]))
+    if (!conversationId) return
 
-    getMessages(selectedConversation._id)
+    getMessages(conversationId)
       .then(messages => {
-        if (!cancelled) {
-          dispatch(setMessages(messages))
-        }
+        if (!cancelled) dispatch(setMessages(messages))
       })
       .catch(error => {
-        console.error('Unable to load messages', error)
+        if (!cancelled) console.error('Unable to load messages', error)
       })
 
     return () => {
       cancelled = true
     }
-  }, [dispatch, selectedConversation?._id])
-
-
+  }, [dispatch, conversationId])
 
   return (
     <div className='flex-1 min-w-0 flex flex-col'>

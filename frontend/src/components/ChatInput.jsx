@@ -1,7 +1,7 @@
 import { Paperclip,Mic,Send} from 'lucide-react'
 import { useState } from 'react'
 import sendMessage from '../features/sendMessage'
-import { useDispatch, useSelector } from 'react-redux'
+import { useDispatch, useSelector, useStore } from 'react-redux'
 import getMessages from '../features/getMessages'
 import { setMessages } from '../redux/messageSlice'
 import {
@@ -20,6 +20,7 @@ const ChatInput = () => {
     const [error,setError] = useState("")
     const {selectedConversation}=useSelector(state=>state.conversation)
     const dispatch=useDispatch()
+    const store=useStore()
 
     const handlesendMessage=async(event)=>{
         event.preventDefault()
@@ -60,7 +61,9 @@ const ChatInput = () => {
 
             try {
                 const messages=await getMessages(conversationId)
-                dispatch(setMessages(messages))
+                if(store.getState().conversation.selectedConversation?._id===conversationId){
+                    dispatch(setMessages(messages))
+                }
             } catch (refreshError) {
                 console.error("Unable to refresh messages:",refreshError)
                 setError("Your message was sent, but the conversation could not be refreshed.")

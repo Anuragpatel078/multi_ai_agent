@@ -3,22 +3,21 @@ import { searchtool } from "../config/tavily.js"
 
 export const searchAgent=async (state)=>{
     try{
-        const results=await searchtool.invoke(
+        const results=await searchtool?.invoke(
             {query:state.prompt
                 
             })
-            console.log(results)
             return {
                 ...state,
-                searchResults:results,
-                images:results.images
+                searchResults:results?.results?.length ? results : null,
+                images:results?.images || []
             }
 
     }
-    catch(error){
+    catch{
         return {
         ...state,
-        searchResults:[],
+        searchResults:null,
         images:[]
 
         }
