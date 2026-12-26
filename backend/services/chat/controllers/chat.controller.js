@@ -1,5 +1,7 @@
 import Message from "../models/message.model.js"
 import Conversation from "../models/conversaton.model.js"
+import { isObjectIdOrHexString } from "mongoose"
+
 export const createConversation=async(req,res)=>{
     try{
         const userId=req.headers["x-user-id"]
@@ -35,12 +37,12 @@ export const getConversation=async(req,res)=>{
 }
 export const updateConversation=async(req,res)=>{
     try{
-        const {id,title}=req.body
+        const {id,title}=req.body || {}
         const userId=req.headers["x-user-id"]
         if(!userId){
             return res.status(401).json({message:"A user session is required"})
         }
-        if(!id || typeof title!=="string" || !title.trim()){
+        if(!isObjectIdOrHexString(id) || typeof title!=="string" || !title.trim()){
             return res.status(400).json({message:"A conversation id and title are required"})
         }
 
@@ -62,11 +64,15 @@ export const updateConversation=async(req,res)=>{
 
 export const saveMessage=async(req,res)=>{
     try{
-        const {conversationId,role,content,images,artifacts}=req.body
-        if(!conversationId || !["user","assistant"].includes(role) || typeof content!=="string"){
+        const userId=req.headers["x-user-id"]
+        if(!userId){
+            return res.status(401).json({message:"A user session is required"})
+        }
+        const {conversationId,role,content,images,artifacts}=req.body || {}
+        if(!isObjectIdOrHexString(conversationId) || !["user","assistant"].includes(role) || typeof content!=="string"){
             return res.status(400).json({message:"A conversationId, valid role, and string content are required"})
         }
-        const conversation=await Conversation.findById(conversationId)
+        const conversation=await Conversation.findOne({_id:conversationId,userId})
         if(!conversation){
             return res.status(404).json({message:"Conversation not found"})
         }
@@ -89,10 +95,18 @@ export const saveMessage=async(req,res)=>{
 }
 export const getMessages=async(req,res)=>{
     try{
-        
-        const messages=await Message.find({
-            conversationId:req.params.conversationId
-        }).sort({createdAt:1})
+        const userId=req.headers["x-user-id"]
+        if(!userId){
+            return res.status(401).json({message:"A user session is required"})
+        }
+        const {conversationId}=req.params
+        if(!isObjectIdOrHexString(conversationId)){
+            return res.status(400).json({message:"A valid conversation id is required"})
+        }
+        if(!await Conversation.exists({_id:conversationId,userId})){
+            return res.status(404).json({message:"Conversation not found"})
+        }
+        const messages=await Message.find({conversationId}).sort({createdAt:1,_id:1})
         return res.status(200).json(messages)
 
     }catch(error){

@@ -1,5 +1,4 @@
-import { useSelector } from 'react-redux'
-import { useDispatch } from 'react-redux'
+import { useDispatch, useSelector, useStore } from 'react-redux'
 import { useEffect } from 'react'
 import Nav from './Nav'
 import MessageList from './MessageList'
@@ -12,6 +11,7 @@ const ChatArea = () => {
     state => state.conversation
   )
   const dispatch = useDispatch()
+  const store = useStore()
   const conversationId = selectedConversation?._id
 
   useEffect(() => {
@@ -21,7 +21,10 @@ const ChatArea = () => {
 
     getMessages(conversationId)
       .then(messages => {
-        if (!cancelled) dispatch(setMessages(messages))
+        // A send may already have refreshed this conversation while the first load was pending.
+        if (!cancelled && store.getState().message.messages.length === 0) {
+          dispatch(setMessages(messages))
+        }
       })
       .catch(error => {
         if (!cancelled) console.error('Unable to load messages', error)
@@ -30,7 +33,7 @@ const ChatArea = () => {
     return () => {
       cancelled = true
     }
-  }, [dispatch, conversationId])
+  }, [dispatch, store, conversationId])
 
   return (
     <div className='flex-1 min-w-0 flex flex-col'>

@@ -54,3 +54,11 @@ export const logout=async(req,res)=>{
     }
 
 }
+
+export const updateUserPayment=async(req,res)=>{
+    try{
+        const {plan,credits,totalCredits,planExpiresAt}=req.body
+    }catch(error){
+        return res.status(500).json({message:`update user payment error ${error}`})
+    }
+}

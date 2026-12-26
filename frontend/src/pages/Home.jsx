@@ -1,4 +1,5 @@
 import { signInWithPopup } from 'firebase/auth'
+import { useState } from 'react'
 import api from '../../utils/axios.js'
 import { auth, googleProvider } from '../../utils/firebase'
 import { FcGoogle } from "react-icons/fc";
@@ -13,22 +14,19 @@ const Home = () => {
 
    const {userData}=useSelector(state=>state.user)
    const dispatch=useDispatch()
-    const handleLogin = async (token) => {
+    const [loginError, setLoginError] = useState('')
+    const googleLogin = async () => {
+        setLoginError('')
         try {
+            const { user } = await signInWithPopup(auth, googleProvider)
+            const token = await user.getIdToken()
             const { data } = await api.post("/api/auth/login", { token })
             dispatch(setUserdata(data))
-            console.log(data)
+        } catch (error) {
+            if (error.code !== 'auth/popup-closed-by-user') {
+                setLoginError('Unable to sign in with Google. Please try again.')
+            }
         }
-        catch (error) {
-            console.log(error)
-        }
-    }
-    const googleLogin = async () => {
-        const data = await signInWithPopup(auth, googleProvider)
-        const token = await data.user.getIdToken()
-        console.log(token)
-        await handleLogin(token)
-        console.log(data);
     }
     return (
         <div className='h-screen flex min-w-0 bg-[#0d0f14] text-white overflow-hidden'>
@@ -47,6 +45,7 @@ const Home = () => {
                         continue with google
 
                     </button>
+                    {loginError && <p role="alert" className="text-xs text-red-400">{loginError}</p>}
                 </div>
             </div>}
             

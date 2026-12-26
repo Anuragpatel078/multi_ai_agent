@@ -1,5 +1,4 @@
 import { getModel } from "../config/llmModel.js"
-import { getMemory } from "../config/memory.js"
 import {
     SystemMessage,
     HumanMessage,
@@ -8,7 +7,7 @@ import {
 
 export const chatAgent=async (state)=>{
    try{ const llm=await getModel("chat")
-    const history=await getMemory(state.conversationId)
+    const history=state.history || []
 
     const searchContext=state.searchResults?`
     web Search Results:

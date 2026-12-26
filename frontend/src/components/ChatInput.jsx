@@ -44,8 +44,7 @@ const ChatInput = () => {
 
             const conversationId=conversation._id
             const payload={prompt,conversationId,agent:selectedAgent.toLowerCase()}
-            const response=await sendMessage(payload)
-            console.log("Assistant response:",response)
+            await sendMessage(payload)
             setValue("")
 
             if(conversation.title==="New Chat"){

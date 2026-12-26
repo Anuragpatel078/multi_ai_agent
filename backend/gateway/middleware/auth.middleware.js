@@ -11,6 +11,9 @@ const protect=async(req,res,next)=>{
             return res.status(401).json({message:"session expired"})
         }
         req.user=JSON.parse(session)
+        if(!req.user?.userId && !req.user?.userid){
+            return res.status(401).json({message:"invalid session"})
+        }
         next()
     }
     catch{

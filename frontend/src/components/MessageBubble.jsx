@@ -71,7 +71,7 @@ function MessageBubble({ role, content, images = [], artifacts = [] }) {
                 alt={`Generated image ${i + 1}`}
                 loading="lazy"
                 onClick={() => setLightBox(img)}
-                onError={(e) => e.currentTarget.remove()}
+                onError={(e) => { e.currentTarget.hidden = true }}
                 className="w-40 h-28 rounded-xl object-cover border border-white/10 cursor-zoom-in hover:opacity-90 transition"
               />
             ))}
@@ -248,14 +248,15 @@ function MessageBubble({ role, content, images = [], artifacts = [] }) {
                 </div>
               );
             },
-            img:({src})=>{
+            img:({src, alt})=>{
               if(!src)return null;
               return (
                 <img
                 src={src}
+                alt={alt || ''}
                 loading="lazy"
                 onClick={() => setLightBox(src)}
-                onError={(e) => e.currentTarget.remove()}
+                onError={(e) => { e.currentTarget.hidden = true }}
                 className="w-60 h-40 rounded-xl object-cover border border-white/10 cursor-zoom-in hover:opacity-90 transition">
                 </img>
               )

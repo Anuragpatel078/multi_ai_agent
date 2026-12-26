@@ -19,7 +19,7 @@ const artifactSchema=new mongoose.Schema({
 const messageSchema=new mongoose.Schema({
     conversationId:{
         type:mongoose.Schema.Types.ObjectId,
-        ref:"Conversation",
+        ref:"conversation",
         required:true
     },
     role:{
