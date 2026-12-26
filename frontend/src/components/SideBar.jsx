@@ -24,6 +24,7 @@ import { getConversations } from '../features/getConversation'
 import { createConversation } from '../features/createConversation'
 import logout from '../features/logout'
 import { setUserdata } from '../redux/userSlice'
+import BillingDrawer from './BillingDrawer'
 
 const SideBar = () => {
   const dispatch = useDispatch()
@@ -37,6 +38,7 @@ const SideBar = () => {
   const [error, setError] = useState('')
   const [imageError, setImageError] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(false)
+  const [showBilling,setShowBilling]=useState(false)
 
   // Fetch conversations
   useEffect(() => {
@@ -313,7 +315,7 @@ const SideBar = () => {
 
               <div className="flex gap-1 shrink-0">
 
-                <button
+                <button onClick={()=>setShowBilling(true)}
                   type="button"
                   aria-label="Credits"
                   className="flex items-center justify-center w-7 h-7 rounded-[7px] border-none bg-transparent text-slate-600 cursor-pointer hover:bg-white/[0.08] hover:text-slate-400 transition-all duration-150"
@@ -345,6 +347,9 @@ const SideBar = () => {
         </div>
 
       </div>
+      <BillingDrawer open={showBilling} 
+      onClose={()=>setShowBilling(false)} />
+
     </div>
   )
 }

@@ -51,6 +51,13 @@ export const verifyPayment=async(req,res)=>{
         payment.status="paid"
         payment.paymentId=razorpay_payment_id
         await payment.save()
+
+        await axios.post(`${process.env.AUTH_SERVICE}/update-plan`,{
+            userId:payment.userId,
+            plan:payment.plan,
+            credits:payment.credits,
+        })
+        return res.status(200).json({message:"payment verified successfully"})
     }catch(error){
         console.error(error)
         return res.status(500).json({message:`verify payment error ${error}`})  
