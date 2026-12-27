@@ -12,6 +12,7 @@ import {
 } from '../redux/conversationSlice'
 import { createConversation } from '../features/createConversation'
 import { updateConversation } from '../features/updateConversation'
+import Artifact from './Artifact'
 import { Zap,MessageSquare,Code2,FileText,Presentation,ImageIcon,Globe } from 'lucide-react'
 
 const ChatInput = () => {
@@ -145,7 +146,7 @@ const ChatInput = () => {
   return (
     <div className='w-full overflow-hidden px-3 md:px-5 py-4 border-t border-white/[0.06] bg-[#0d0f14]'>
         <form onSubmit={handlesendMessage} className='flex flex-col gap-2 bg-white/[0.03] border border-white/[0.07] rounded-2xl px-4 pt-3.5 pb-3'>
-        <div className='flex w-[80%] gap-2 pr-2 flex-wrap'>
+        <div className='flex w-full lg:w-[80%] gap-2 lg:pr-2 flex-wrap'>
             {agents.map((agent)=>{
                 const isActive=selectedAgent===agent.id
                 const Icon=agent.icon
@@ -190,7 +191,10 @@ const ChatInput = () => {
                     </button>
                 </div>
             )}
-        <textarea placeholder='Ask Anything...' onChange={(e)=>setValue(e.target.value)} value={value} onKeyDown={(event)=>{if(event.key==="Enter" && !event.shiftKey){event.preventDefault(); event.currentTarget.form?.requestSubmit()}}} className='w-full bg-transparent outline-none resize-none text-[14px] text-slate-200 placeholder:text-slate-600 leading-relaxed [scrollbar-width:none] [&::-webkit-scrollbar]:hidden disabled:opacity-50' rows={3} disabled={isSending}/>
+        <div className="flex items-start gap-2">
+            <textarea placeholder='Ask Anything...' onChange={(e)=>setValue(e.target.value)} value={value} onKeyDown={(event)=>{if(event.key==="Enter" && !event.shiftKey){event.preventDefault(); event.currentTarget.form?.requestSubmit()}}} className='min-w-0 flex-1 bg-transparent outline-none resize-none text-[14px] text-slate-200 placeholder:text-slate-600 leading-relaxed [scrollbar-width:none] [&::-webkit-scrollbar]:hidden disabled:opacity-50' rows={3} disabled={isSending}/>
+            <Artifact mobile />
+        </div>
 
          <div  className='flex items-center justify-between'>
             <div className='flex items-center gap-1'>

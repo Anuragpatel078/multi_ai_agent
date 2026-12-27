@@ -2,7 +2,7 @@ import { useSelector } from 'react-redux'
 import MessageBubble from './MessageBubble'
 
 const MessageList = () => {
-    const {messages}=useSelector(state=>state.message)
+    const {messages, artifacts}=useSelector(state=>state.message)
     const {selectedConversation}=useSelector(state=>state.conversation)
     
   return (
@@ -34,6 +34,7 @@ const MessageList = () => {
                         content={msg?.content}
                         images={msg.images || []}
                         artifacts={msg.artifacts || []}
+                        inViewer={msg.artifacts === artifacts && artifacts.length === 1}
                     />
 
                 </div>

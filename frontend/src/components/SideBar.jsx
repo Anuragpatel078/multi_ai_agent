@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react'
 import {
   Coins,
   LogOut,
+  Menu,
   MessageSquare,
   PanelLeftIcon,
   PanelRight,
   PenSquare,
   Plus,
-  User
+  User,
+  X
 } from "lucide-react"
 
 import { useDispatch, useSelector } from 'react-redux'
@@ -40,7 +42,7 @@ const SideBar = () => {
   const [imageError, setImageError] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [showBilling,setShowBilling]=useState(false)
-  const [mobileOpen,setMObileOpen]=useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
 
   // Fetch conversations
   useEffect(() => {
@@ -86,6 +88,7 @@ const SideBar = () => {
       dispatch(addConversation(conversation))
       dispatch(setSelectedConversation(conversation))
       dispatch(setMessages([]))
+      setMobileOpen(false)
 
       setError('')
     } catch (error) {
@@ -98,6 +101,7 @@ const SideBar = () => {
   const handleLogout = async () => {
     try {
       await logout()
+      setMobileOpen(false)
       dispatch(setUserdata(null))
       dispatch(setConversations([]))
       dispatch(setSelectedConversation(null))
@@ -128,9 +132,24 @@ const SideBar = () => {
     )
   }
 
+  const mobileMenu = (
+    <button
+      type="button"
+      aria-label="Open sidebar"
+      aria-expanded={mobileOpen}
+      onClick={() => {
+        setIsCollapsed(false)
+        setMobileOpen(true)
+      }}
+      className="lg:hidden fixed top-3 left-4 z-30 flex items-center justify-center w-8 h-8 rounded-lg bg-[#0d0f14] border border-white/[0.06] text-slate-400 hover:text-slate-200 transition-colors duration-150 cursor-pointer"
+    >
+      <Menu size={14} />
+    </button>
+  )
+
   // Collapsed sidebar
   if (isCollapsed) {
-    return (
+    const collapsed = (
       <div className="hidden lg:flex flex-col items-center w-[56px] h-screen bg-[#0d0f14] border-r border-white/[0.06] py-4 gap-1 shrink-0">
 
         <button
@@ -185,18 +204,19 @@ const SideBar = () => {
 
       </div>
     )
+    return <>{mobileMenu}{collapsed}</>
   }
 
   // Expanded sidebar
   return (
     <>
-    <button className='lg:hidden fixed top-3.5 left-4 z-50 flex items-center justify-center w-8 h-8 rounded-lg bg-[#0d0f14] border border-white/[0.06] text-slate-400 hover:text-slate-200 transition-colors duration-150 cursor-pointer'>
-    <Menu size={14}/>
-</button>
+      {mobileMenu}
+      {mobileOpen && (
+        <div onClick={() => setMobileOpen(false)} className="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" />
+      )}
 
-{mobileOpen && <div className='lg-hidden fixed inset-0 z-40 bg-black/50 backfrop-blur-sm'></div>}
-    <div className="hidden lg:flex w-[270px] h-screen shrink-0 bg-[#0d0f14] border-r border-white/[0.06]">
-
+    <div className={`fixed lg:static inset-y-0 left-0 z-50 lg:z-auto w-[270px] h-dvh shrink-0 bg-[#0d0f14] border-r border-white/[0.06]
+      transition-transform duration-250 lg:translate-x-0 ${mobileOpen ? "translate-x-0" : "-translate-x-full max-lg:invisible"}`}>
       <div className="flex flex-col h-full w-full">
 
         {/* Header */}
@@ -210,7 +230,14 @@ const SideBar = () => {
           >
             <PanelLeftIcon size={18} />
           </button>
-
+          <button
+            type="button"
+            aria-label="Close sidebar"
+            onClick={() => setMobileOpen(false)}
+            className="lg:hidden flex items-center justify-center w-7 h-7 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-white/[0.05] transition-colors duration-150 bg-transparent border-none cursor-pointer"
+          >
+            <X size={18} />
+          </button>
           <span className="text-[16px] font-semibold text-slate-100 tracking-tight flex-1">
             AgentAI
           </span>
@@ -271,7 +298,10 @@ const SideBar = () => {
               <button
                 type="button"
                 key={conv._id}
-                onClick={() => dispatch(setSelectedConversation(conv))}
+                onClick={() => {
+                  dispatch(setSelectedConversation(conv))
+                  setMobileOpen(false)
+                }}
                 aria-pressed={isActive}
                 className={`w-full flex items-center gap-2.5 cursor-pointer mb-0.5 px-3 py-2.5 rounded-[10px] border transition-colors duration-150 text-left ${isActive
                   ? 'bg-indigo-500/10 border-indigo-500/[0.18]'
@@ -323,7 +353,11 @@ const SideBar = () => {
 
               <div className="flex gap-1 shrink-0">
 
-                <button onClick={()=>setShowBilling(true)}
+                <button
+                  onClick={() => {
+                    setMobileOpen(false)
+                    setShowBilling(true)
+                  }}
                   type="button"
                   aria-label="Credits"
                   className="flex items-center justify-center w-7 h-7 rounded-[7px] border-none bg-transparent text-slate-600 cursor-pointer hover:bg-white/[0.08] hover:text-slate-400 transition-all duration-150"
@@ -355,12 +389,9 @@ const SideBar = () => {
         </div>
 
       </div>
-      <BillingDrawer open={showBilling} 
-      onClose={()=>setShowBilling(false)} />
-
     </div>
+    <BillingDrawer open={showBilling} onClose={() => setShowBilling(false)} />
     </>
-    
   )
 }
 

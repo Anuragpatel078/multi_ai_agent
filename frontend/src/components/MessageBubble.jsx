@@ -18,7 +18,7 @@ import {
 } from "react-syntax-highlighter/dist/esm/styles/prism";
 
 
-function MessageBubble({ role, content, images = [], artifacts = [] }) {
+function MessageBubble({ role, content, images = [], artifacts = [], inViewer }) {
   const isUser = role === "user";
 
   const [lightBox, setLightBox] = useState(null);
@@ -80,7 +80,7 @@ function MessageBubble({ role, content, images = [], artifacts = [] }) {
 
         {/* Generated code/project files */}
         {Array.isArray(artifacts) && artifacts.length > 0 && (
-          <div className="mt-4 space-y-2">
+          <div className={`mt-4 space-y-2 ${inViewer ? "max-lg:hidden" : ""}`}>
             {artifacts.flatMap((artifact) =>
               Array.isArray(artifact.files)
                 ? artifact.files.map((file, index) => (

@@ -1,8 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useSelector } from 'react-redux'
-import { Check, Code2, Copy, Eye, PanelRightClose, PanelRightOpen } from 'lucide-react'
+import { Check, Code2, Copy, Eye, PanelRightClose, PanelRightOpen, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import Editor from '@monaco-editor/react'
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
+import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism'
+
+const mobileQuery = '(width < 64rem)'
+const isMobile = () => window.matchMedia(mobileQuery).matches
+const subscribe = notify => {
+  const media = window.matchMedia(mobileQuery)
+  media.addEventListener('change', notify)
+  return () => media.removeEventListener('change', notify)
+}
 
 const detectLanguage = (filename = '') => {
   const name = filename.toLowerCase()
@@ -58,13 +68,49 @@ function buildPreview(html, files) {
   return '<!doctype html>\n' + doc.documentElement.outerHTML
 }
 
-const Artifact = () => {
+const Artifact = ({ mobile = false }) => {
   const artifact = useSelector(state => state.message.artifacts?.[0])
-  if (!artifact?.files?.length) return null
+  const smallScreen = useSyncExternalStore(subscribe, isMobile)
+  if (!artifact?.files?.length || mobile !== smallScreen) return null
+  if (mobile) return <MobileArtifact key={artifact.id} artifact={artifact} />
   return <ArtifactPanel key={artifact.id} artifact={artifact} />
 }
 
-function ArtifactPanel({ artifact }) {
+function MobileArtifact({ artifact }) {
+  const dialog = useRef(null)
+  const [open, setOpen] = useState(false)
+
+  function closeViewer() {
+    dialog.current.close()
+    setOpen(false)
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setOpen(true)
+          dialog.current.showModal()
+        }}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-linear-to-br from-indigo-500 to-violet-700 px-3 py-2 text-xs font-semibold text-white shadow-md shadow-indigo-600/25"
+      >
+        <Code2 size={14} /> View Code
+      </button>
+      <dialog
+        ref={dialog}
+        aria-label="Generated code"
+        onCancel={() => setOpen(false)}
+        className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-[#0d0f14] p-0 text-white"
+      >
+        {open && <ArtifactPanel artifact={artifact} onClose={closeViewer} />}
+      </dialog>
+    </>
+  )
+}
+
+function ArtifactPanel({ artifact, onClose }) {
   const [collapsed, setCollapsed] = useState(false)
   const [tab, setTab] = useState('code')
   const [fileIndex, setActiveFile] = useState(0)
@@ -95,18 +141,18 @@ function ArtifactPanel({ artifact }) {
   return (
     <div
       className={`flex flex-col overflow-hidden shrink-0 border-l border-white/[0.06] transition-[width] duration-200
-        max-lg:fixed max-lg:right-0 max-lg:top-0 max-lg:z-40
         ${collapsed ? 'w-12 lg:h-full' : 'h-full w-full lg:w-[min(46vw,900px)]'}`}
     >
       {!collapsed ? (
         <div className="flex flex-col h-full bg-[#0d0f14]">
           <div className="h-14 px-2 sm:px-4 border-b border-white/[0.06] flex items-center gap-1.5 sm:gap-3 shrink-0">
             <button
-              aria-label="Collapse artifact panel"
+              type="button"
+              aria-label={onClose ? 'Close code' : 'Collapse artifact panel'}
               className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-white/[0.05] transition-colors duration-150 bg-transparent border-none cursor-pointer shrink-0"
-              onClick={() => setCollapsed(true)}
+              onClick={onClose || (() => setCollapsed(true))}
             >
-              <PanelRightClose size={16} />
+              {onClose ? <X size={18} /> : <PanelRightClose size={16} />}
             </button>
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <div className="flex items-center justify-center w-6 h-6 rounded-md bg-indigo-500/10 border border-indigo-500/20 shrink-0">
@@ -115,6 +161,7 @@ function ArtifactPanel({ artifact }) {
               <div className="text-[13px] text-slate-200 truncate" title={artifact.title}>{artifact.title}</div>
             </div>
             <button
+              type="button"
               onClick={handleCopy}
               aria-label="Copy active file"
               className="flex items-center shrink-0 px-2.5 py-1.5 text-[11px] font-medium text-slate-400 hover:text-slate-200 hover:bg-white/[0.05] rounded-lg transition-colors duration-150 bg-transparent border-none cursor-pointer"
@@ -123,10 +170,10 @@ function ArtifactPanel({ artifact }) {
             </button>
             {canPreview && (
               <div className="flex items-center shrink-0 gap-1 bg-white/[0.04] border border-white/[0.06] p-1 rounded-lg">
-                <button onClick={() => setTab('code')} className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors duration-150 ${tab === 'code' ? 'bg-indigo-500 text-white' : 'text-slate-500 hover:text-slate-200'}`}>
+                <button type="button" aria-pressed={tab === 'code'} onClick={() => setTab('code')} className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors duration-150 ${tab === 'code' ? 'bg-indigo-500 text-white' : 'text-slate-500 hover:text-slate-200'}`}>
                   <Code2 size={11} />Code
                 </button>
-                <button onClick={() => setTab('preview')} className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors duration-150 ${tab === 'preview' ? 'bg-indigo-500 text-white' : 'text-slate-500 hover:text-slate-200'}`}>
+                <button type="button" aria-pressed={tab === 'preview'} onClick={() => setTab('preview')} className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors duration-150 ${tab === 'preview' ? 'bg-indigo-500 text-white' : 'text-slate-500 hover:text-slate-200'}`}>
                   <Eye size={11} />Preview
                 </button>
               </div>
@@ -137,6 +184,8 @@ function ArtifactPanel({ artifact }) {
               {files.map((item, index) => (
                 <button
                   key={item.name || index}
+                  type="button"
+                  aria-pressed={activeFile === index}
                   onClick={() => setActiveFile(index)}
                   className={`px-4 py-2.5 text-[11px] font-medium whitespace-nowrap transition-colors duration-150 border-r border-white/[0.05] relative cursor-pointer bg-transparent ${activeFile === index ? 'text-indigo-400' : 'text-slate-500 hover:text-slate-300'}`}
                 >
@@ -153,6 +202,21 @@ function ArtifactPanel({ artifact }) {
               </motion.div>
             )}
             <div hidden={Boolean(previewDoc)} className="w-full h-full">
+              {onClose ? (
+                <SyntaxHighlighter
+                  key={activeFile}
+                  language={detectLanguage(file.name)}
+                  style={vscDarkPlus}
+                  showLineNumbers
+                  wrapLines
+                  codeTagProps={{ style: { whiteSpace: 'pre-wrap' } }}
+                  lineNumberStyle={{ minWidth: '3em', textIndent: 0 }}
+                  lineProps={{ style: { display: 'block', paddingLeft: '3em', textIndent: '-3em', overflowWrap: 'anywhere' } }}
+                  customStyle={{ margin: 0, height: '100%', overflow: 'auto', colorScheme: 'dark', fontSize: 12, padding: '14px 10px' }}
+                >
+                  {file.content || ''}
+                </SyntaxHighlighter>
+              ) : (
                 <Editor
                   theme="vs-dark"
                   language={detectLanguage(file?.name)}
@@ -170,6 +234,7 @@ function ArtifactPanel({ artifact }) {
                     renderLineHighlight: 'none',
                   }}
                 />
+              )}
             </div>
           </div>
         </div>
