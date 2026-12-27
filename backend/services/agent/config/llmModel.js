@@ -29,6 +29,8 @@ export const getModel=async (agent)=>{
             return groq;
         case "coding":
             return groq;
+        case "imageAnalyzer":
+            return gemini;
         default:
             return groq;
 

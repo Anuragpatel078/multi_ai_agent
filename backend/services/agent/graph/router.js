@@ -2,17 +2,25 @@ import { getModel } from "../config/llmModel.js"
 
 const normalizeAgent=(agent)=>{
     const name=agent.trim().toLowerCase()
-    return name==="image" || name==="imagegen" ? "imageGen" : name
+    if (name==="image" || name==="imagegen") return "imageGen"
+    return ["chat","search","coding","pdf","ppt"].includes(name) ? name : "chat"
 }
 
 export const router=async(state)=>{
 
+    if(state.file?.mimetype==="application/pdf"){
+        return { ...state, agent:"pdfRag" }
+    }
+    if(state.file?.mimetype?.startsWith("image/")){
+        return { ...state, agent:"imageAnalyzer" }
+    }
     if(state.agent && state.agent!=="auto"){
         return {
             ...state,
             agent:normalizeAgent(state.agent)
         }
     }
+
     const llm= await getModel("router")
     const prompt=`you are an agent router.
     Available agenets:

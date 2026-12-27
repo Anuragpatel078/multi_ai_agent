@@ -34,9 +34,14 @@ app.use(cors({
 }))
 app.use(morgan("dev"))
 app.use(cookieParser())
-app.use("/api/auth",proxy(process.env.AUTH_SERVICE))
+app.use("/api/auth",proxy(process.env.AUTH_SERVICE,{
+    filter:req=>["/login","/logout"].includes(req.path)
+}))
 app.use("/api/chat",protect,proxyWithHeader(process.env.CHAT_SERVICE))
-app.use("/api/agent",protect,proxyWithHeader(process.env.AGENT_SERVICE))
+app.use("/api/agent",protect,(req,res,next)=>{
+    if(req.user.credits===0) return res.status(402).json({message:"Insufficient credits"})
+    next()
+},proxyWithHeader(process.env.AGENT_SERVICE,{parseReqBody:false}))
 app.use("/api/billing",protect,proxyWithHeader(process.env.BILLING_SERVICE))
 
 app.use("/api/me",protect,getCurrentUser)

@@ -30,6 +30,7 @@ const SideBar = () => {
   const dispatch = useDispatch()
 
   const { userData } = useSelector(state => state.user)
+  const userId = userData?.userId ?? userData?._id ?? userData?.userid
 
   const { conversations, selectedConversation } = useSelector(
     state => state.conversation
@@ -39,12 +40,13 @@ const SideBar = () => {
   const [imageError, setImageError] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [showBilling,setShowBilling]=useState(false)
+  const [mobileOpen,setMObileOpen]=useState(false)
 
   // Fetch conversations
   useEffect(() => {
     let ignore = false
 
-    if (!userData) {
+    if (!userId) {
       dispatch(setConversations([]))
       dispatch(setSelectedConversation(null))
       return
@@ -71,7 +73,7 @@ const SideBar = () => {
     return () => {
       ignore = true
     }
-  }, [dispatch, userData])
+  }, [dispatch, userId])
 
   // Create conversation
   const handleCreateConversation = async () => {
@@ -187,6 +189,12 @@ const SideBar = () => {
 
   // Expanded sidebar
   return (
+    <>
+    <button className='lg:hidden fixed top-3.5 left-4 z-50 flex items-center justify-center w-8 h-8 rounded-lg bg-[#0d0f14] border border-white/[0.06] text-slate-400 hover:text-slate-200 transition-colors duration-150 cursor-pointer'>
+    <Menu size={14}/>
+</button>
+
+{mobileOpen && <div className='lg-hidden fixed inset-0 z-40 bg-black/50 backfrop-blur-sm'></div>}
     <div className="hidden lg:flex w-[270px] h-screen shrink-0 bg-[#0d0f14] border-r border-white/[0.06]">
 
       <div className="flex flex-col h-full w-full">
@@ -208,7 +216,7 @@ const SideBar = () => {
           </span>
 
           <span className="text-[10px] font-medium text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-full tracking-wide">
-            free
+            {userData?.plan || 'free'}
           </span>
 
           <button
@@ -308,8 +316,8 @@ const SideBar = () => {
                   {userData?.name || 'User'}
                 </p>
 
-                <p className="text-[11px] text-slate-600 mt-px">
-                  Free Plan
+                <p className="text-[11px] text-slate-600 mt-px capitalize">
+                  {userData.plan || 'free'} Plan
                 </p>
               </div>
 
@@ -351,6 +359,8 @@ const SideBar = () => {
       onClose={()=>setShowBilling(false)} />
 
     </div>
+    </>
+    
   )
 }
 

@@ -19,6 +19,7 @@ const userSchema=new mongoose.Schema({
             type:Number,
             default:100
         },
+        creditedOrders:{type:[String],select:false},
         planExpiresAt:Date,
 
 

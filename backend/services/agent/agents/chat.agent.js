@@ -6,7 +6,9 @@ import {
 } from "@langchain/core/messages";
 
 export const chatAgent=async (state)=>{
-   try{ const llm=await getModel("chat")
+
+   try{
+    const llm=await getModel("chat")
     const history=state.history || []
 
     const searchContext=state.searchResults?`
@@ -56,6 +58,7 @@ formatting:
     const response = await llm.invoke(messages)
     return {
         ...state,
+        billable:true,
         aiResponse:response.content
     }
 

@@ -65,6 +65,7 @@ ${state.prompt}`
 
         return {
             ...state,
+            billable: true,
             aiResponse: `# ✅ Presentation Generated
 
 **${data.title}**

@@ -72,6 +72,7 @@ export const imageGenAgent=async (state)=>{
             // Re-fetching the prompt URL can trigger another generation or rate limit.
             return {
                 ...state,
+                billable: true,
                 images: [`data:${contentType};base64,${Buffer.from(data).toString("base64")}`],
                 aiResponse: "Image generated. The S3 download link is unavailable."
             }
@@ -79,6 +80,7 @@ export const imageGenAgent=async (state)=>{
 
         return {
             ...state,
+            billable: true,
             aiResponse: `![Generated Image](${downloadUrl})
 
 📥 [Download Image](${downloadUrl})

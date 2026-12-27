@@ -1,9 +1,10 @@
-import { Paperclip,Mic,Send} from 'lucide-react'
-import { useState } from 'react'
+import { Paperclip,Mic,Send,X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import sendMessage from '../features/sendMessage'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import getMessages from '../features/getMessages'
 import { setMessages } from '../redux/messageSlice'
+import { setUserdata } from '../redux/userSlice'
 import {
     addConversation,
     setConvTitle,
@@ -19,8 +20,23 @@ const ChatInput = () => {
     const [isSending,setIsSending] = useState(false)
     const [error,setError] = useState("")
     const {selectedConversation}=useSelector(state=>state.conversation)
+    const [selectedFile,setSelectedFile]=useState(null)
+    const fileRef = useRef(null)
+    const previewRef = useRef(null)
     const dispatch=useDispatch()
     const store=useStore()
+
+    useEffect(() => {
+        if (!selectedFile || !previewRef.current) return
+        const url = URL.createObjectURL(selectedFile)
+        previewRef.current.src = url
+        return () => URL.revokeObjectURL(url)
+    }, [selectedFile])
+
+    const clearFile = () => {
+        setSelectedFile(null)
+        if (fileRef.current) fileRef.current.value = ""
+    }
 
     const handlesendMessage=async(event)=>{
         event.preventDefault()
@@ -43,9 +59,16 @@ const ChatInput = () => {
             }
 
             const conversationId=conversation._id
-            const payload={prompt,conversationId,agent:selectedAgent.toLowerCase()}
-            await sendMessage(payload)
+            const payload = { prompt, conversationId, agent: selectedAgent.toLowerCase() }
+            if (selectedFile) payload.file = selectedFile
+
+            const user = store.getState().user.userData
+            const { credits } = await sendMessage(payload)
+            if (credits != null && user && user === store.getState().user.userData) {
+                dispatch(setUserdata({ ...user, credits }))
+            }
             setValue("")
+            clearFile()
 
             if(conversation.title==="New Chat"){
                 const title=prompt.length>50 ? `${prompt.slice(0,47).trimEnd()}...` : prompt
@@ -69,7 +92,13 @@ const ChatInput = () => {
             }
         } catch (sendError) {
             console.error("Unable to send message:",sendError)
-            setError("Unable to send your message. Please try again.")
+            const { status, data } = sendError.response ?? {}
+            if (selectedFile && (status === 400 || status === 413)) {
+                clearFile()
+                setError(data?.message || "Unable to upload this file.")
+            } else {
+                setError(status === 402 ? "Insufficient credits." : "Unable to send your message. Please try again.")
+            }
         } finally {
             setIsSending(false)
         }
@@ -143,11 +172,32 @@ const ChatInput = () => {
 
             })}
             </div>
+
+
+            {selectedFile && (
+                <div className="inline-flex max-w-full self-start items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                    {selectedFile.type.startsWith("image/") ? (
+                        <img ref={previewRef} alt="Selected" className="w-10 h-10 shrink-0 object-cover rounded-xl" />
+                    ) : (
+                        <FileText size={16} className="shrink-0 text-red-400" />
+                    )}
+                    <div className="min-w-0">
+                        <p className="truncate text-sm text-white">{selectedFile.name}</p>
+                        <p className="text-xs text-slate-400">{Math.ceil(selectedFile.size / 1024)} KB</p>
+                    </div>
+                    <button type="button" aria-label="Remove attachment" disabled={isSending} className="ml-2" onClick={clearFile}>
+                        <X size={14} className="text-slate-500 hover:text-white" />
+                    </button>
+                </div>
+            )}
         <textarea placeholder='Ask Anything...' onChange={(e)=>setValue(e.target.value)} value={value} onKeyDown={(event)=>{if(event.key==="Enter" && !event.shiftKey){event.preventDefault(); event.currentTarget.form?.requestSubmit()}}} className='w-full bg-transparent outline-none resize-none text-[14px] text-slate-200 placeholder:text-slate-600 leading-relaxed [scrollbar-width:none] [&::-webkit-scrollbar]:hidden disabled:opacity-50' rows={3} disabled={isSending}/>
 
          <div  className='flex items-center justify-between'>
             <div className='flex items-center gap-1'>
-                <button type="button" className='flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer'>
+
+                <input type="file" accept=".pdf,image/*" hidden ref={fileRef}
+                    onChange={e => setSelectedFile(e.target.files[0] ?? null)} />
+                <button type="button" disabled={isSending} className='flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer' onClick={()=>fileRef.current?.click()}>
                     <Paperclip size={16}  />
                 </button>
                 <button type="button" className='flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer'>

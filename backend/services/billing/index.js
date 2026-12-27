@@ -2,7 +2,7 @@ import express from "express"
 import "dotenv/config"
 import cookieParser from "cookie-parser"
 import connectDB from "./config/db.js";
-import router from "./routes/auth.route.js"
+import router from "./routes/billing.route.js"
 
 const port=process.env.PORT
 
@@ -10,7 +10,7 @@ const app=express()
 app.use(express.json())
 app.use(cookieParser())
 
-app.use("/api",router)
+app.use("/",router)
 app.get("/",(req,res)=>{
     res.json({message:"hello from billing"})
 })
@@ -23,6 +23,6 @@ const start=async()=>{
 }
 
 start().catch(error=>{
-    console.error("auth service failed to start:",error)
+    console.error("billing service failed to start:",error)
     process.exitCode=1
 })

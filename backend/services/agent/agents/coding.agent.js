@@ -115,6 +115,7 @@ ${state.prompt}
 
             return {
                 ...state,
+                billable: true,
                 aiResponse: "Code generated successfully.",
                 artifacts: [{ id: Date.now(), type: "project", files, title: state.prompt }]
             }
@@ -153,5 +154,5 @@ User Request:
 ${state.prompt}
 
 `)
-    return { ...state, aiResponse: getText(res), artifacts: [] }
+    return { ...state, billable: true, aiResponse: getText(res), artifacts: [] }
 }

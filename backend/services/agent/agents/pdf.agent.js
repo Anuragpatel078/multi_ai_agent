@@ -63,6 +63,7 @@ ${state.prompt}`
 
         return {
             ...state,
+            billable: true,
             aiResponse: `# PDF Generated
 
 **${data.title}**
