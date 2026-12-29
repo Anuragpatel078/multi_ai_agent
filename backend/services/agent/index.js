@@ -19,6 +19,13 @@ const start=async()=>{
     await connectDB()
     const {default:router}=await import("./routes/agent.route.js")
     app.use("/",router)
+    app.use((err,req,res,next)=>{
+        if (res.headersSent) return next(err)
+        if (err.status === 400) return res.status(400).json({ message: "Invalid request" })
+        if (err.status === 413) return res.status(413).json({ message: "Request too large" })
+        console.error("Agent service error:", err.name, err.code)
+        return res.status(500).json({ message: "Internal server error" })
+    })
     app.listen(port,()=>{
         console.log(`agent started at ${port}`)
     })

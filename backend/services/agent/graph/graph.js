@@ -1,6 +1,7 @@
 import { StateGraph } from "@langchain/langgraph";
 import { agentState } from "./state.js";
 import { router } from "./router.js";
+import { checkAgentLimit } from "../config/agentlimit.js";
 import { chatAgent } from "../agents/chat.agent.js";
 import { searchAgent } from "../agents/search.agent.js";
 import { codingAgent } from "../agents/coding.agent.js";
@@ -12,7 +13,12 @@ import { imageAnalyzerAgent } from "../agents/imageAnalyzer.js";
 
 const workflow=new StateGraph(agentState)
 
-workflow.addNode("router",router)
+workflow.addNode("router", async state => {
+    const routed = await router(state)
+    // Search also runs the chat node, but only the selected agent uses quota.
+    await checkAgentLimit(state.userId, routed.agent)
+    return routed
+})
 workflow.addNode("chat",chatAgent)
 workflow.addNode("search",searchAgent)
 workflow.addNode("coding",codingAgent)

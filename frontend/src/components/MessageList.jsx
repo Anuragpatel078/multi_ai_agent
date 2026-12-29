@@ -1,14 +1,26 @@
 import { useSelector } from 'react-redux'
 import MessageBubble from './MessageBubble'
+import LoadingAnimation from './LoadingAnimation'
+import { useEffect, useRef } from 'react'
 
 const MessageList = () => {
-    const {messages, artifacts}=useSelector(state=>state.message)
+    const {messages, artifacts, isLoading, loadingConversationId, rateLimit}=useSelector(state=>state.message)
     const {selectedConversation}=useSelector(state=>state.conversation)
+    const showLoading = isLoading && loadingConversationId === selectedConversation?._id
+    const showRateLimit = rateLimit && rateLimit.conversationId === selectedConversation?._id
+    const bottomRef = useRef(null)
+
+    useEffect(() => {
+        const frame = requestAnimationFrame(() => {
+            bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+        })
+        return () => cancelAnimationFrame(frame)
+    }, [messages.length, showLoading, showRateLimit])
     
   return (
     <div className='flex-1 min-w-0 overflow-y-auto px-6 py-6 space-y-5
     [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
-        {messages.length==0 || !selectedConversation ? (
+        {!showLoading && !showRateLimit && (messages.length === 0 || !selectedConversation) ? (
             <div className="h-full flex flex-col items-center justify-center gap-4 text-center">
                 <div className='flex flex-col gap-1.5'>
                     <h1 className="text-[20px] font-semibold text-slate-200 tracking-tight">AgentVerse</h1>
@@ -39,6 +51,14 @@ const MessageList = () => {
 
                 </div>
             ))}
+            {showLoading && <LoadingAnimation/>}
+            {showRateLimit && (
+                <>
+                    <MessageBubble role="user" content={rateLimit.prompt} />
+                    <MessageBubble role="assistant" content={rateLimit.message} />
+                </>
+            )}
+            <div ref={bottomRef} />
         </div>
         }
     </div>

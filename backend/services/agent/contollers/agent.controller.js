@@ -22,7 +22,7 @@ export const agent = async (req, res) => {
         }
 
         const history = await getMemory(conversationId, userId)
-        const result = await graph.invoke({ prompt, conversationId, file, agent: selectedAgent, history })
+        const result = await graph.invoke({ userId, prompt, conversationId, file, agent: selectedAgent, history })
         const { aiResponse, images, artifacts } = result
         if (typeof aiResponse !== "string" || !aiResponse.trim()) {
             throw new Error("Agent returned an empty response")
@@ -41,6 +41,10 @@ export const agent = async (req, res) => {
 
         return res.status(200).json({ answer: aiResponse, images, artifacts, credits: balance?.credits })
     } catch (error) {
+        if (error.status === 429 && error.data?.remainingTime) {
+            res.set("Retry-After", String(error.data.remainingTime))
+            return res.status(429).json(error.data)
+        }
         if (error.response?.status === 402) {
             return res.status(402).json({ message: "Insufficient credits" })
         }

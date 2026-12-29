@@ -4,8 +4,10 @@ const messageSlice=createSlice({
     name:'message',
     initialState:{
         messages:[],
-        artifacts:[]
-   
+        artifacts:[],
+        rateLimit:null,
+        isLoading:false,
+        loadingConversationId:null
     },
     reducers:{
          setMessages:(state,action)=>{
@@ -17,8 +19,20 @@ const messageSlice=createSlice({
         },
         setArtifacts:(state,action)=>{
             state.artifacts=action.payload
+        },
+        startLoading:(state,action)=>{
+            state.rateLimit=null
+            state.isLoading=true
+            state.loadingConversationId=action.payload
+        },
+        setRateLimit:(state,action)=>{
+            state.rateLimit={...action.payload, conversationId:state.loadingConversationId}
+        },
+        stopLoading:(state)=>{
+            state.isLoading=false
+            state.loadingConversationId=null
         }
     }
 })
-export const {setMessages, addMessage, setArtifacts}=messageSlice.actions
+export const {setMessages, addMessage, setArtifacts, startLoading, stopLoading, setRateLimit}=messageSlice.actions
 export default messageSlice.reducer

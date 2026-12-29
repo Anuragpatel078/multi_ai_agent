@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import sendMessage from '../features/sendMessage'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import getMessages from '../features/getMessages'
-import { setMessages } from '../redux/messageSlice'
+import { setMessages, setRateLimit, startLoading, stopLoading } from '../redux/messageSlice'
 import { setUserdata } from '../redux/userSlice'
 import {
     addConversation,
@@ -18,7 +18,7 @@ import { Zap,MessageSquare,Code2,FileText,Presentation,ImageIcon,Globe } from 'l
 const ChatInput = () => {
     const [value,setValue] = useState("")
     const [selectedAgent,setSelectedAgent] = useState("auto")
-    const [isSending,setIsSending] = useState(false)
+    const isSending = useSelector(state => state.message.isLoading)
     const [error,setError] = useState("")
     const {selectedConversation}=useSelector(state=>state.conversation)
     const [selectedFile,setSelectedFile]=useState(null)
@@ -44,7 +44,7 @@ const ChatInput = () => {
         const prompt=value.trim()
         if(!prompt || isSending) return
 
-        setIsSending(true)
+        dispatch(startLoading(selectedConversation?._id))
         setError("")
 
         try {
@@ -55,6 +55,7 @@ const ChatInput = () => {
                     throw new Error("The server did not return a conversation.")
                 }
                 dispatch(addConversation(conversation))
+                dispatch(startLoading(conversation._id))
                 dispatch(setSelectedConversation(conversation))
                 dispatch(setMessages([]))
             }
@@ -92,8 +93,12 @@ const ChatInput = () => {
                 setError("Your message was sent, but the conversation could not be refreshed.")
             }
         } catch (sendError) {
-            console.error("Unable to send message:",sendError)
             const { status, data } = sendError.response ?? {}
+            if (status === 429) {
+                dispatch(setRateLimit({ prompt, message: data?.message || "Too many requests. Please try again shortly." }))
+                return
+            }
+            console.error("Unable to send message:",sendError)
             if (selectedFile && (status === 400 || status === 413)) {
                 clearFile()
                 setError(data?.message || "Unable to upload this file.")
@@ -101,7 +106,7 @@ const ChatInput = () => {
                 setError(status === 402 ? "Insufficient credits." : "Unable to send your message. Please try again.")
             }
         } finally {
-            setIsSending(false)
+            dispatch(stopLoading())
         }
     }
    const agents=[
