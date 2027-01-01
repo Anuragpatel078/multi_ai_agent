@@ -1,4 +1,4 @@
-import { Paperclip,Mic,Send,X } from 'lucide-react'
+import { Paperclip, Mic, MicOff, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import sendMessage from '../features/sendMessage'
 import { useDispatch, useSelector, useStore } from 'react-redux'
@@ -29,44 +29,60 @@ const ChatInput = () => {
     const dispatch=useDispatch()
     const store=useStore()
 
-   useEffect(() => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
-    if(!SpeechRecognition) return;
+    useEffect(() => {
+        return () => recognitionRef.current?.abort()
+    }, [])
 
-    const recognition=new SpeechRecognition()
-    recognition.lang="en-US"
-    recognition.interimResults=true;
-    recognition.continuous=true;
-    recognition.onresult=(event)=>{
-       let transcript=""
-
-         for(let index=event.resultIndex; index<event.results.length; index++){
-            transcript+=event.results[index][0].transcript
-    }
-    setValue(transcript)
-}
-recognition.onend=()=>{
-    sertListening(false)
-}
-    recognitionRef.current=recognition
-
-   },[])
-
-   const toggleMic=()=>{
-    if(!recognitionRef.current) {
-        alert("Speech recognition is not supported in this browser.")
-    }
-    if( listening){
-        recognitionRef.current.stop()
+    const cancelDictation = () => {
+        const recognition = recognitionRef.current
+        if (!recognition) return
+        // Ignore pending speech results once the draft is edited or sent.
+        recognition.onresult = recognition.onerror = recognition.onend = null
+        recognitionRef.current = null
         setListening(false)
+        recognition.abort()
     }
-    else{
-        recognitionRef.current.start()
-        setListening(true)
+
+    const toggleMic = () => {
+        if (recognitionRef.current) {
+            recognitionRef.current.stop()
+            return
+        }
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+        if (!SpeechRecognition) {
+            setError("Speech recognition is not supported in this browser.")
+            return
+        }
+
+        setError("")
+        try {
+            const recognition = new SpeechRecognition()
+            recognition.lang = "en-US"
+            recognition.interimResults = true
+            recognition.continuous = true
+            recognition.onresult = event => {
+                // Each event includes earlier phrases and the latest interim text.
+                const transcript = Array.from(event.results, result => result[0].transcript.trim()).join(" ")
+                setValue([value.trimEnd(), transcript].filter(Boolean).join(" "))
+            }
+            recognition.onend = () => {
+                recognitionRef.current = null
+                setListening(false)
+            }
+            recognition.onerror = event => {
+                if (event.error === "aborted") return
+                setError(event.error === "not-allowed"
+                    ? "Allow microphone access to use voice input."
+                    : "Speech recognition failed. Please try again.")
+            }
+            recognition.start()
+            recognitionRef.current = recognition
+            setListening(true)
+        } catch {
+            setError("Unable to start voice input. Please check your microphone.")
+        }
     }
-}
-
-
 
     useEffect(() => {
         if (!selectedFile || !previewRef.current) return
@@ -85,6 +101,7 @@ recognition.onend=()=>{
         const prompt=value.trim()
         if(!prompt || isSending) return
 
+        cancelDictation()
         dispatch(startLoading(selectedConversation?._id))
         setError("")
 
@@ -238,7 +255,10 @@ recognition.onend=()=>{
                 </div>
             )}
         <div className="flex items-start gap-2">
-            <textarea placeholder='Ask Anything...' onChange={(e)=>setValue(e.target.value)} value={value} onKeyDown={(event)=>{if(event.key==="Enter" && !event.shiftKey){event.preventDefault(); event.currentTarget.form?.requestSubmit()}}} className='min-w-0 flex-1 bg-transparent outline-none resize-none text-[14px] text-slate-200 placeholder:text-slate-600 leading-relaxed [scrollbar-width:none] [&::-webkit-scrollbar]:hidden disabled:opacity-50' rows={3} disabled={isSending}/>
+            <textarea placeholder='Ask Anything...' onChange={event => {
+                cancelDictation()
+                setValue(event.target.value)
+            }} value={value} onKeyDown={(event)=>{if(event.key==="Enter" && !event.shiftKey){event.preventDefault(); event.currentTarget.form?.requestSubmit()}}} className='min-w-0 flex-1 bg-transparent outline-none resize-none text-[14px] text-slate-200 placeholder:text-slate-600 leading-relaxed [scrollbar-width:none] [&::-webkit-scrollbar]:hidden disabled:opacity-50' rows={3} disabled={isSending}/>
             <Artifact mobile />
         </div>
 
@@ -250,8 +270,9 @@ recognition.onend=()=>{
                 <button type="button" disabled={isSending} className='flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer' onClick={()=>fileRef.current?.click()}>
                     <Paperclip size={16}  />
                 </button>
-                <button onClick={toggleMic} type="button" className={`flex items-center 
-                justify-center w-8 h-8 rounded-lg transition-all duration-150 bg-transparent cursor-pointer ${listening?"bg-red-500 text-white":"text-slate-600 hover:bg-white/[0.05]"}`}>
+                <button onClick={toggleMic} type="button" disabled={isSending}
+                    aria-label={listening ? "Stop voice input" : "Start voice input"}
+                    className={`flex items-center justify-center w-8 h-8 rounded-lg transition-all duration-150 cursor-pointer ${listening?"bg-red-500 text-white":"bg-transparent text-slate-600 hover:bg-white/[0.05]"}`}>
                    {listening?<Mic size={16}/>:<MicOff size={16}/>}
                 </button>
 
