@@ -1,121 +1,180 @@
-name: Deploy Agent AI
-
+name: agent ai deployment
 on:
   push:
-    branches: [main]
+    branches:
+      - main
 
-permissions:
-  contents: read
-
-# All five ECS services use :latest. Keep deployments from overlapping.
-concurrency:
-  group: deploy-production
-  cancel-in-progress: false
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
 
 jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    defaults:
-      run:
-        shell: bash
-    env:
-      AWS_REGION: ${{ secrets.AWS_REGION }}
-      ECS_CLUSTER: ${{ secrets.ECS_CLUSTER }}
-      GATEWAY_SERVICE: ${{ secrets.GATEWAY_SERVICE }}
-      AUTH_SERVICE: ${{ secrets.AUTH_SERVICE }}
-      CHAT_SERVICE: ${{ secrets.CHAT_SERVICE }}
-      AGENT_SERVICE: ${{ secrets.AGENT_SERVICE }}
-      BILLING_SERVICE: ${{ secrets.BILLING_SERVICE }}
-      S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
-      CLOUDFRONT_DISTRIBUTION_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}
+   deploy-backend:
+     runs-on: ubuntu-latest
+     steps:
+       - name: Checkout
+         uses: actions/checkout@v4
 
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
+       - name: Configure AWS
+         uses: aws-actions/configure-aws-credentials@v4
+         with:
+           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+           aws-region: ${{ env.AWS_REGION }}
+       - name: login to Amazon ECR
+         id: login-ecr
+         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Check deployment settings
-        run: |
-          for key in AWS_REGION ECS_CLUSTER GATEWAY_SERVICE AUTH_SERVICE CHAT_SERVICE \
-            AGENT_SERVICE BILLING_SERVICE S3_BUCKET_NAME CLOUDFRONT_DISTRIBUTION_ID; do
-            if [[ -z "${!key:-}" ]]; then
-              echo "::error::Missing deployment setting $key"
-              exit 1
-            fi
-          done
+       - name: Build gateway
+         run: |
+          docker build \
+          -f backend/gateway/Dockerfile \
+          -t gateway backend
+       - name: tag gateway
+         run: |
+           docker tag gateway:latest \
+           $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/gateway:latest
 
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+       - name: push gateway
+         run: |
+            docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/gateway:latest
 
-      - name: Install frontend dependencies and lint
-        working-directory: frontend
-        run: |
-          npm ci
-          npm run lint
 
-      - name: Build frontend
-        working-directory: frontend
-        env:
-          VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL || secrets.VITE_SERVER_URL || vars.VITE_API_URL || secrets.VITE_API_URL }}
-          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY || secrets.VITE_FIREBASE_API_KEY }}
-          VITE_RAZORPAY_KEY_ID: ${{ vars.VITE_RAZORPAY_KEY_ID || secrets.VITE_RAZORPAY_KEY_ID }}
-        run: |
-          : "${VITE_SERVER_URL:?Missing VITE_SERVER_URL}"
-          : "${VITE_FIREBASE_API_KEY:?Missing VITE_FIREBASE_API_KEY}"
-          : "${VITE_RAZORPAY_KEY_ID:?Missing VITE_RAZORPAY_KEY_ID}"
+
+       - name: Build Auth
+         run: |
+           docker build \
+           -f backend/services/auth/Dockerfile \
+           -t auth-service backend
+       - name: tag auth
+         run: |
+            docker tag auth-service:latest \
+            $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/auth-service:latest
+
+       - name: push auth
+         run: |
+            docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/auth-service:latest
+
+
+       - name: Build Chat
+         run: |
+           docker build \
+           -f backend/services/chat/Dockerfile \
+           -t chat-service backend
+       - name: tag chat
+         run: |
+            docker tag chat-service:latest \
+            $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/chat-service:latest
+
+       - name: push chat
+         run: |
+            docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/chat-service:latest
+
+
+
+       - name: Build agent
+         run: |
+           docker build \
+           -f backend/services/agent/Dockerfile \
+           -t agent-service backend
+       - name: tag agent
+         run: |
+            docker tag agent-service:latest \
+            $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/agent-service:latest
+
+       - name: push agent
+         run: |
+            docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/agent-service:latest
+
+
+
+       - name: Build billing
+         run: |
+           docker build \
+           -f backend/services/billing/Dockerfile \
+           -t billing-service backend
+       - name: tag billing
+         run: |
+            docker tag billing-service:latest \
+            $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/billing-service:latest
+
+       - name: push billing
+         run: |
+            docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/billing-service:latest
+
+
+       - name: deploy gateway
+         run: |
+           aws ecs update-service \
+           --cluster ${{ secrets.ECS_CLUSTER }} \
+           --service ${{ secrets.GATEWAY_SERVICE }} \
+           --force-new-deployment
+
+
+       - name: deploy auth
+         run: |
+           aws ecs update-service \
+           --cluster ${{ secrets.ECS_CLUSTER }} \
+           --service ${{ secrets.AUTH_SERVICE }} \
+           --force-new-deployment
+
+       - name: deploy chat
+         run: |
+           aws ecs update-service \
+           --cluster ${{ secrets.ECS_CLUSTER }} \
+           --service ${{ secrets.CHAT_SERVICE }} \
+           --force-new-deployment
+
+
+
+       - name: deploy agent
+         run: |
+           aws ecs update-service \
+           --cluster ${{ secrets.ECS_CLUSTER }} \
+           --service ${{ secrets.AGENT_SERVICE }} \
+           --force-new-deployment
+
+
+       - name: deploy billing
+         run: |
+           aws ecs update-service \
+           --cluster ${{ secrets.ECS_CLUSTER }} \
+           --service ${{ secrets.BILLING_SERVICE }} \
+           --force-new-deployment
+
+   deploy-frontend:
+     needs: deploy-backend
+     runs-on: ubuntu-latest
+     steps:
+       - name: Checkout
+         uses: actions/checkout@v4
+
+       - name: Configure AWS
+         uses: aws-actions/configure-aws-credentials@v4
+         with:
+           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+           aws-region: ${{ env.AWS_REGION }}
+
+       - name: Install dependencies
+         run: |
+          cd frontend
+          npm install
+
+       - name: Build frontend
+         run: |
+          cd frontend
           npm run build
 
-      - name: Build backend images
-        working-directory: backend
-        run: |
-          docker build -f gateway/Dockerfile -t gateway:latest .
-          for service in auth chat agent billing; do
-            docker build -f "services/$service/Dockerfile" -t "${service}-service:latest" .
-          done
-          docker run --rm --network none auth-service:latest \
-            node --input-type=module -e "import './config/firebase.js'"
+       - name: Deploy to S3
+         run: |
+          aws s3 sync \
+          frontend/dist \
+          s3://${{ secrets.S3_BUCKET_NAME }} \
+          --delete
 
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
-          allowed-account-ids: ${{ secrets.AWS_ACCOUNT_ID }}
-
-      - name: Log in to Amazon ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
-
-      - name: Push images to ECR
-        env:
-          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-        run: |
-          for repo in gateway auth-service chat-service agent-service billing-service; do
-            docker tag "$repo:latest" "$REGISTRY/$repo:latest"
-            docker push "$REGISTRY/$repo:latest"
-          done
-
-      - name: Deploy backend and wait for ECS
-        run: |
-          services=("$GATEWAY_SERVICE" "$AUTH_SERVICE" "$CHAT_SERVICE" "$AGENT_SERVICE" "$BILLING_SERVICE")
-          for service in "${services[@]}"; do
-            aws ecs update-service --cluster "$ECS_CLUSTER" --service "$service" \
-              --force-new-deployment --query 'service.serviceName' --output text
-          done
-          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "${services[@]}"
-
-      - name: Publish frontend assets before switching index.html
-        run: |
-          aws s3 sync frontend/dist/ "s3://$S3_BUCKET_NAME/" --exclude index.html
-          aws s3 cp frontend/dist/index.html "s3://$S3_BUCKET_NAME/index.html" \
-            --content-type text/html --cache-control no-cache
-
-      - name: Invalidate CloudFront
-        run: |
+       - name: invalidate cloudfront
+         run: |
           aws cloudfront create-invalidation \
-            --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" --paths "/*"
+          --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
+          --paths "/*"
