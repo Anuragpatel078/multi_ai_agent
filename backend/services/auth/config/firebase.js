@@ -1,7 +1,6 @@
-import  {cert,initializeApp} from "firebase-admin"
+import { initializeApp } from "firebase-admin/app"
 
-import  serviceAccount from  "../serviceAccountKey.json" with {type:"json"};
-
- export const app=initializeApp({
-  credential:cert(serviceAccount)
-});
+// verifyIdToken checks Firebase's public signing keys against the web app's project.
+export const app = initializeApp({
+    projectId: process.env.FIREBASE_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT || "codeverse-671ed"
+})
