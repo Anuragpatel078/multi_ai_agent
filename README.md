@@ -1,246 +1,307 @@
-# 🤖 Multi AI Agent Platform
+# AgentVerse
 
-An intelligent multi-agent AI platform designed to coordinate AI agents, manage conversations, and deliver AI-powered experiences through a modern web interface.
+**[Open the web app](https://d1kpm7hvfo5pg2.cloudfront.net/) · [Check the API gateway](https://d25nzmbkpdgo49.cloudfront.net/) · [View deployments](https://github.com/Anuragpatel078/multi_ai_agent/actions/workflows/deploy.yml)**
 
-Built using React, Node.js, Express, MongoDB, Redis, and AI orchestration technologies.
+AgentVerse brings eight AI agents into one chat interface. Ask a question, generate a small website and preview it, or upload a PDF and ask about a specific passage. Choose an agent yourself or let **Auto** route the request.
 
-The platform focuses on modular architecture, secure authentication, session management, and scalable AI integration.
+The React frontend and five Node.js services run on AWS. LangGraph handles routing, MongoDB stores conversations, and Redis keeps recent messages, sessions and rate limits.
 
-## 🚀 Features
+[Try it](#try-it) · [Agents and credits](#agents-and-credits) · [Architecture](#architecture) · [Local setup](#local-setup) · [API](#api) · [AWS deployment](#aws-deployment) · [Troubleshooting](#troubleshooting)
 
-- **Multi-Agent Architecture** – Designed to support multiple specialized AI agents.
-- **AI Integration** – Connect AI models and build intelligent workflows.
-- **Secure Authentication** – Google authentication using Firebase Authentication.
-- **Session Management** – Redis-powered session storage and management.
-- **Conversation Management** – Create and manage multiple AI conversations.
-- **Persistent Memory** – Redis-based conversation memory and message caching.
-- **REST API Gateway** – Centralized API communication using Express.js.
-- **Modern UI** – Responsive React interface with Redux state management.
-- **Protected Routes** – Secure access to authenticated user resources.
-- **Modular Architecture** – Organized frontend and backend components for maintainability.
+## Try it
 
-## 🏗️ Architecture
+1. Open [AgentVerse](https://d1kpm7hvfo5pg2.cloudfront.net/) and select **Continue with Google**.
+2. Choose **Coding** and ask *Build a study timer with start, pause and reset buttons. Put the HTML, CSS and JavaScript in separate files.*
+3. Open **Preview** to try the timer. Use the file tabs to inspect and copy the generated code. On mobile, tap **View Code** first.
 
-The application follows a modular frontend-backend architecture.
+For a different task, attach a text-based PDF and ask *Which deadlines does this document mention? Put them in a table.* You can also dictate a prompt in browsers that support speech recognition.
 
-```text
-                 CLIENT
-                   |
-                   v
-            React + Vite
-                   |
-                   v
-             API Gateway
-             Node.js
-             Express.js
-                   |
-          +--------+--------+
-          |        |        |
-          v        v        v
-        Auth    Agent    Conversation
-        Layer   Layer      Layer
-          |        |        |
-          v        v        v
-       Firebase  AI       MongoDB
-       Auth      Logic
-                   |
-                   v
-                 Redis
-          Session & Memory
+> [!TIP]
+> The [gateway URL](https://d25nzmbkpdgo49.cloudfront.net/) returns JSON. Use the web app link for the chat interface. If the page is blank, see [frontend build settings](#frontend-build-settings).
+
+## Agents and credits
+
+New accounts start with **100 credits**. The table shows the cost of a billable response and the per-user request limit for each agent.
+
+| Agent | Example request | Credits | Requests/min |
+| --- | --- | ---: | ---: |
+| Chat | Explain how a Redis cache works. | 1 | 20 |
+| Search | Find recent announcements about a topic and summarize them. | 1 | 15 |
+| Coding | Review this function or generate a multi-file project. | 3 | 5 |
+| PDF | Create a downloadable revision guide about databases. | 3 | 5 |
+| PPT | Create a PowerPoint presentation about renewable energy. | 3 | 5 |
+| Image | Draw a mountain observatory at sunset. | 3 | 5 |
+| Image analysis | Attach a chart and ask which quarter grew fastest. | 2 | 5 |
+| PDF Q&A | Attach a report and ask what changed between two years. | 3 | 5 |
+
+**Auto** uses the selected agent’s cost and limit. A single PDF or image attachment takes priority over the selected mode. The upload limit is **20 MiB**. The PDF and Image buttons generate new files, while attachments trigger analysis.
+
+- **Conversation history** stays in MongoDB. Redis caches the last 20 messages per conversation for 24 hours.
+- **Code previews** use a sandboxed iframe for HTML projects. The desktop viewer uses Monaco, and the mobile viewer supports syntax highlighting.
+- **Downloads** use signed S3 links. PDF and image links expire after 10 minutes, and PowerPoint links expire after 24 hours.
+- **Billing** uses Razorpay. Starter adds 500 credits for ₹199 and Pro adds 1,000 credits for ₹499. A verified purchase sets a 30-day plan expiry.
+
+The [credit costs](backend/services/auth/controllers/auth.controller.js), [rate limits](backend/services/agent/config/agentlimit.js) and [plan definitions](backend/services/billing/config/Plans.js) live in the backend.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    UI["React · Vite · Redux Toolkit"] --> GW["Express API gateway"]
+    GW --> Auth["Auth"]
+    GW --> Chat["Chat"]
+    GW --> Agent["Agent · LangGraph"]
+    GW --> Billing["Billing"]
+    Auth --> Firebase["Firebase Authentication"]
+    Billing --> Razorpay["Razorpay"]
+    Billing -->|Apply credits| Auth
+    Agent -->|Deduct credits| Auth
+    Agent -->|Read and save messages| Chat
+    Auth --> DB[(MongoDB)]
+    Chat --> DB
+    Billing --> DB
+    GW --> Redis[(Redis)]
+    Auth --> Redis
+    Agent --> Redis
+    Agent --> Providers["Groq · Gemini · Tavily · Pollinations"]
+    Agent --> Qdrant[(Qdrant)]
+    Agent --> S3["S3 downloads"]
 ```
 
-## 🛠️ Tech Stack
+The gateway reads the session cookie, checks Redis and forwards the user ID to the internal services. The [router](backend/services/agent/graph/router.js) checks for an attachment, then an explicit agent choice, then asks the model to classify the prompt. The [graph](backend/services/agent/graph/graph.js) applies the rate limit before running the selected agent.
 
-### Frontend
-- React.js
-- Vite
-- JavaScript
-- Redux Toolkit
-- Tailwind CSS
-- Axios
+### How a request is handled
 
-### Backend
-- Node.js
-- Express.js
-- MongoDB
-- Mongoose
-- REST APIs
+The [model configuration](backend/services/agent/config/llmModel.js) uses `openai/gpt-oss-120b` through Groq for text and routing. Gemini handles uploaded images.
 
-### AI & Agent Technologies
-- Large Language Models (LLMs)
-- AI Agent Architecture
-- LangChain / LangGraph (where integrated)
-- Agent Orchestration (development/integration)
+- **Search** retrieves results with Tavily and passes them to Chat to write the answer.
+- **PDF Q&A** extracts text, splits it into chunks, embeds them with `gemini-embedding-001` and retrieves five relevant chunks from Qdrant. The agent requests deletion of the temporary collection after answering. Attach the PDF again for another document lookup.
+- **File generation** turns model output into downloadable documents with PDFKit and PptxGenJS. The image agent expands the prompt before requesting an image from Pollinations.
 
-### Authentication & Storage
-- Firebase Authentication
-- Redis
-- HTTP-only Cookies
-- MongoDB
+### Repository map
 
-### Development Tools
-- Git
-- GitHub
-- Docker (where configured)
-- VS Code
+| Directory | Local port | Responsibilities |
+| --- | ---: | --- |
+| [frontend](frontend/) | 5173 | React, Vite, Tailwind CSS, Redux Toolkit, Axios and the code viewer |
+| [backend/gateway](backend/gateway/) | 8000 | CORS, sessions and service routing |
+| [backend/services/auth](backend/services/auth/) | 8001 | Firebase ID tokens, seven-day sessions, plans and credits |
+| [backend/services/chat](backend/services/chat/) | 8002 | Conversations, ownership checks and saved messages |
+| [backend/services/agent](backend/services/agent/) | 8003 | LangChain, LangGraph, file uploads, model calls and generated files |
+| [backend/services/billing](backend/services/billing/) | 8004 | Razorpay orders and payment verification |
+| [backend/shared](backend/shared/) | — | Shared Redis client |
+| [backend/test](backend/test/) | — | Node.js tests for conversation access and persistence |
 
-## 📂 Project Structure
+## Local setup
 
-```text
-multi-ai-agent/
-│
-├── client/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── features/
-│   │   ├── redux/
-│   │   ├── pages/
-│   │   └── App.jsx
-│   └── package.json
-│
-├── server/
-│   ├── gateway/
-│   │   ├── routes/
-│   │   ├── middleware/
-│   │   ├── controllers/
-│   │   └── server.js
-│   │
-│   ├── shared/
-│   │   └── redis.js
-│   │
-│   └── package.json
-│
-└── README.md
-```
+Use **Node.js 24** with npm, MongoDB and Redis. Docker Compose can start Redis using the included [Compose file](backend/docker-compose.yml). For basic chat, configure Firebase Google sign-in and a Groq API key. The other providers are listed below.
 
-*Adjust this structure to match the actual repository.*
+### 1. Clone and install
 
-## ⚙️ Getting Started
-
-### 1. Clone the repository
+Run these commands from your projects directory. The backend root and each service have separate dependency lists.
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/Anuragpatel078/multi_ai_agent.git
+cd multi_ai_agent
+
+npm --prefix frontend ci
+npm --prefix backend ci
+npm --prefix backend/gateway ci
+npm --prefix backend/services/auth ci
+npm --prefix backend/services/chat ci
+npm --prefix backend/services/agent ci
+npm --prefix backend/services/billing ci
 ```
 
-### 2. Navigate to the project
+### 2. Configure the environment
 
-```bash
-cd multi-ai-agent
+Create each file at the path shown. Replace the example values with your own configuration. Keep private keys and `.env` files out of Git.
+
+**`frontend/.env`**
+
+```dotenv
+VITE_SERVER_URL=http://localhost:8000
+VITE_FIREBASE_API_KEY=your_firebase_web_api_key
+VITE_RAZORPAY_KEY_ID=your_razorpay_test_key_id
 ```
 
-### 3. Install dependencies
+Enable Google sign-in in Firebase Authentication and add `localhost` to the authorized domains. If you use your own Firebase project, update the web app configuration in [frontend/utils/firebase.js](frontend/utils/firebase.js) and set the same project ID in the auth service.
 
-Install frontend dependencies:
+**`backend/gateway/.env`**
 
-```bash
-cd client
-npm install
+```dotenv
+PORT=8000
+FRONTEND_URL=http://localhost:5173
+REDIS_URL=redis://localhost:6379
+AUTH_SERVICE=http://localhost:8001
+CHAT_SERVICE=http://localhost:8002
+AGENT_SERVICE=http://localhost:8003
+BILLING_SERVICE=http://localhost:8004
 ```
 
-Install backend dependencies:
+**`backend/services/auth/.env`**
 
-```bash
-cd ../server
-npm install
-```
-
-### 4. Configure environment variables
-
-Create `.env` files in the appropriate application directories.
-
-Example backend configuration:
-
-```env
-PORT=5000
-MONGODB_URI=your_mongodb_connection_string
-REDIS_URL=your_redis_connection_url
-SESSION_SECRET=your_session_secret
+```dotenv
+PORT=8001
+MONGODB_URI=mongodb://127.0.0.1:27017/agentverse
+REDIS_URL=redis://localhost:6379
 FIREBASE_PROJECT_ID=your_firebase_project_id
 ```
 
-Configure Firebase credentials and frontend environment variables according to your setup.
+**`backend/services/chat/.env`**
 
-Never commit secret keys, credentials, or `.env` files.
-
-### 5. Start the backend
-
-```bash
-cd server
-npm run dev
+```dotenv
+PORT=8002
+MONGODB_URI=mongodb://127.0.0.1:27017/agentverse
 ```
 
-### 6. Start the frontend
+**`backend/services/agent/.env`**
 
-Open another terminal:
-
-```bash
-cd client
-npm run dev
+```dotenv
+PORT=8003
+MONGODB_URI=mongodb://127.0.0.1:27017/agentverse
+REDIS_URL=redis://localhost:6379
+AUTH_SERVICE=http://localhost:8001
+CHAT_SERVICE=http://localhost:8002
+GROQ_API_KEY=your_groq_api_key
 ```
 
-Open the local development URL displayed by Vite.
+Add these variables to the agent service for the features you want to use.
 
-## 🧠 Core Concepts
+| Feature | Additional agent variables |
+| --- | --- |
+| Web search | `TAVILY_API_KEY` |
+| Image analysis | `GOOGLE_API_KEY` |
+| PDF Q&A | `GOOGLE_API_KEY`, `QDRANT_URL` and `QDRANT_API_KEY` for an authenticated Qdrant instance |
+| S3 file downloads | `AWS_REGION`, `AWS_BUCKET_NAME`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` |
 
-### 1. AI Agent Orchestration
+**`backend/services/billing/.env`**
 
-The platform is designed around specialized AI agents that can handle different tasks and coordinate workflows.
+```dotenv
+PORT=8004
+MONGODB_URI=mongodb://127.0.0.1:27017/agentverse
+AUTH_SERVICE=http://localhost:8001
+RAZORPAY_KEY_ID=your_razorpay_test_key_id
+RAZORPAY_KEY_SECRET=your_razorpay_test_secret
+```
 
-### 2. Redis Session Management
+Use the same Razorpay key ID on the frontend and backend. Only the billing service needs the secret. You can leave the billing service stopped while testing basic chat.
 
-Redis is used for session storage, allowing authenticated sessions to be managed efficiently.
+### 3. Start the app
 
-### 3. Conversation Memory
+Start MongoDB separately. If you use the included Compose file, run `docker compose -f backend/docker-compose.yml up -d` from the repository root to start Redis.
 
-Conversation messages can be cached in Redis to improve retrieval efficiency and reduce unnecessary database queries.
+Run each command in its own terminal from the repository root.
 
-### 4. Authentication Flow
+```bash
+npm --prefix backend/services/auth run dev
+npm --prefix backend/services/chat run dev
+npm --prefix backend/services/agent run dev
+npm --prefix backend/services/billing run dev
+npm --prefix backend/gateway run dev
+npm --prefix frontend run dev
+```
 
-Firebase Google authentication is integrated with the backend to verify user identity and establish secure application sessions.
+Open [localhost:5173](http://localhost:5173/) and check the [local gateway](http://localhost:8000/). Keep the browser and gateway on the same hostname for local testing.
 
-### 5. Modular Backend
+### 4. Run checks
 
-The backend separates authentication, API routing, agent logic, and shared infrastructure to improve maintainability and scalability.
+```bash
+npm --prefix backend test
+npm --prefix frontend run lint
+npm --prefix frontend run build
+```
 
-## 🔐 Security
+The [chat tests](backend/test/chat.test.js) cover invalid requests, access to another user’s conversation, and saving and reloading messages. The production frontend build goes to `frontend/dist/`.
 
-- HTTP-only session cookies.
-- Secure authentication verification.
-- Protected API routes.
-- Environment-based configuration.
-- Server-side session validation.
-- CORS configuration.
+## API
 
-## 🗺️ Future Improvements
+Use the [deployed gateway](https://d25nzmbkpdgo49.cloudfront.net/) or `http://localhost:8000`. Send a Firebase ID token to the login route and include the resulting `session` cookie on subsequent requests. The [Axios client](frontend/utils/axios.js) sets `withCredentials: true`.
 
-- [ ] Implement specialized AI agents.
-- [ ] Integrate LangGraph for advanced agent orchestration.
-- [ ] Add agent-to-agent communication.
-- [ ] Implement tool calling and MCP integration.
-- [ ] Add streaming AI responses.
-- [ ] Implement long-term conversational memory.
-- [ ] Add RAG-based document understanding.
-- [ ] Add agent execution monitoring and tracing.
-- [ ] Docker-based deployment.
-- [ ] Cloud deployment with AWS.
+| Method | Gateway path | Purpose |
+| --- | --- | --- |
+| GET | `/` | Check gateway reachability |
+| POST | `/api/auth/login` | Exchange `{ "token": "<Firebase ID token>" }` for a session |
+| GET | `/api/me` | Read the current user, plan and credit balance |
+| GET | `/api/auth/logout` | End the session |
+| GET | `/api/chat/create-conversation` | Create a conversation and return its `_id` |
+| GET | `/api/chat/get-conversations` | List the user’s conversations |
+| GET | `/api/chat/get-messages/:conversationId` | Read a conversation in chronological order |
+| POST | `/api/chat/update-conversation` | Update a title using `id` and `title` |
+| POST | `/api/chat/save-message` | Save a message in a conversation |
+| POST | `/api/agent/chat` | Route a prompt and save both sides of the exchange |
+| POST | `/api/billing/create` | Create a Razorpay order for a selected plan |
+| POST | `/api/billing/verify` | Verify the payment and apply credits |
 
-## 🌟 Why This Project?
+### Example agent request
 
-This project explores how modern AI applications can move beyond simple chatbot interactions toward intelligent systems that manage conversations, coordinate specialized agents, and execute complex workflows.
+After signing in, use the `_id` returned by `GET /api/chat/create-conversation` as `conversationId` in `POST /api/agent/chat`.
 
-It combines full-stack engineering, backend architecture, authentication, caching, and agentic AI concepts in one platform.
+```json
+{
+  "conversationId": "67c811d50c3e763a88a031c1",
+  "agent": "coding",
+  "prompt": "Create a responsive study timer using HTML, CSS and JavaScript."
+}
+```
 
-## 👨‍💻 Developer
+Send JSON for text prompts. For uploads, send `multipart/form-data` with the same fields and a single `file`. The response can contain `answer`, `images`, `artifacts` and the remaining `credits`.
 
-**Anurag Patel**
+## AWS deployment
 
-- GitHub: https://github.com/Anuragpatel078
-- LinkedIn: YOUR_LINKEDIN_URL
-- Portfolio: YOUR_PORTFOLIO_URL
+| Component | Deployment |
+| --- | --- |
+| [Web app](https://d1kpm7hvfo5pg2.cloudfront.net/) | React build hosted on Amazon S3 and served through CloudFront |
+| [API gateway](https://d25nzmbkpdgo49.cloudfront.net/) | CloudFront → Application Load Balancer → Express gateway |
+| Backend | Five Docker images in Amazon ECR, deployed on ECS Fargate with Service Connect |
+| [GitHub Actions](https://github.com/Anuragpatel078/multi_ai_agent/actions/workflows/deploy.yml) | Deployment workflow triggered by pushes to `main` |
 
----
+The [deployment workflow](.github/workflows/deploy.yml) expects existing AWS resources. It builds images from the `backend/` context, pushes them to ECR, requests new ECS deployments, builds the frontend, syncs it to S3 and invalidates CloudFront.
 
-⭐ If you find this project interesting, consider giving it a star!
+- **ECR repositories** are `gateway`, `auth-service`, `chat-service`, `agent-service` and `billing-service`.
+- **ECS runtime settings** belong in each service’s task configuration. Use Service Connect names such as `http://auth:8001` and `http://chat:8002` for internal calls. Set the gateway’s `FRONTEND_URL` to the frontend origin without a trailing slash.
+- **Storage** should use separate buckets for the frontend and generated files. The workflow uses `aws s3 sync --delete`, so objects outside the frontend build can be removed from its destination.
 
-**Built with ❤️ by Anurag Patel**
+### GitHub Actions settings
+
+The workflow reads these repository secrets.
+
+| Purpose | Secret names |
+| --- | --- |
+| AWS credentials and region | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_ACCOUNT_ID` |
+| ECS cluster and services | `ECS_CLUSTER`, `GATEWAY_SERVICE`, `AUTH_SERVICE`, `CHAT_SERVICE`, `AGENT_SERVICE`, `BILLING_SERVICE` |
+| Frontend hosting | `S3_BUCKET_NAME`, `CLOUDFRONT_DISTRIBUTION_ID` |
+
+The five service secrets above hold **ECS service names**. The similarly named variables in the gateway’s environment hold **internal HTTP URLs**.
+
+### Frontend build settings
+
+[Vite reads client variables at build time](https://vite.dev/guide/env-and-mode). The current workflow runs `npm run build` without mapping the three frontend values below. Before deploying, create the three repository variables under **Settings → Secrets and variables → Actions → Variables** and use this configuration for the **Build frontend** step.
+
+```yaml
+- name: Build frontend
+  working-directory: frontend
+  env:
+    VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
+    VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+    VITE_RAZORPAY_KEY_ID: ${{ vars.VITE_RAZORPAY_KEY_ID }}
+  run: npm run build
+```
+
+For this deployment, `VITE_SERVER_URL` is `https://d25nzmbkpdgo49.cloudfront.net`. Add `d1kpm7hvfo5pg2.cloudfront.net` to Firebase Authentication’s authorized domains. Only put browser-visible values in `VITE_*` variables.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Blank page with `auth/invalid-api-key` | Check the Firebase web API key at build time, rebuild and publish the frontend. |
+| Production requests go to localhost or the frontend domain | Check `VITE_SERVER_URL` and confirm CloudFront serves the rebuilt `index.html`. |
+| `401` from `/api/me` | Expected before sign-in. After login, check the session cookie and the exact CORS origin. |
+| `402` or `429` from the agent route | Check the credit balance or wait for the `Retry-After` interval. |
+| `404` on login | Check that the auth task uses the `auth-service` image and port 8001. |
+| `503` on agent requests | Check the agent container logs, Redis URL, MongoDB connection and port 8003. |
+
+## Contributing
+
+Run the checks above and open a pull request with the change and a short test description. For deployment issues, include the failing route and status code. Remove tokens, cookies and private keys from logs before sharing them.
+
+Built by [Anurag Patel](https://github.com/Anuragpatel078).
