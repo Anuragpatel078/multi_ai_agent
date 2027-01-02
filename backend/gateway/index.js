@@ -47,7 +47,7 @@ app.use("/api/billing",protect,proxyWithHeader(process.env.BILLING_SERVICE))
 app.use("/api/me",protect,getCurrentUser)
 
 app.get("/",(req,res)=>{
-    res.json({message:"hello from gateway v5"})
+    res.json({message:"hello from gateway v6"})
 })
 
 app.listen(port,()=>{
